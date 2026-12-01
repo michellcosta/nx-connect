@@ -1290,7 +1290,8 @@ var SaimoAPI = {
         });
         if (sources.length) {
           var prev = episodes.find(function (e) {
-            return e.season === season && e.episode === epNum;
+            /* Numérico: "01" e "1" são o mesmo episódio entre fontes. */
+            return String(parseInt(e.season, 10)) === String(parseInt(season, 10)) && String(parseInt(e.episode, 10)) === String(parseInt(epNum, 10));
           });
           if (prev) {
             prev.sources = prev.sources.concat(sources);

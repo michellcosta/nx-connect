@@ -25,7 +25,7 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     this.stepLevel = 0; // 0: 10s, 1: 30s, 2: 60s, 3: 300s
     this.zone = "controls"; // "seekbar", "controls", "resume", "settings", "nextCard", "jump"
     this.tbFocus = "play";
-    this.tbOrdem = ["back", "play", "fwd", "gear"];
+    this.tbOrdem = ["back", "play", "fwd", "prev", "next", "gear"];
     this.transportAberto = false;
     this.pausaUsuario = false;
     this.primeiroPlaying = true;
@@ -36,6 +36,7 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     this.progressSaveTimer = null;
     this.lastProgressSavedTime = 0;
     this.nextEpCountdownTimer = null;
+    this.nextEpStaticCard = false;
     this.nextEpSecondsLeft = 10;
     this.sleepTimer = null;
     this.consecutiveEpisodes = 0;
@@ -101,6 +102,8 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
       tbBack: document.getElementById("vod-btn-back"),
       tbPlay: document.getElementById("vod-btn-play"),
       tbFwd: document.getElementById("vod-btn-fwd"),
+      tbPrev: document.getElementById("vod-btn-prev"),
+      tbNext: document.getElementById("vod-btn-next"),
       tbGear: document.getElementById("vod-btn-gear")
     };
     var self = this;
@@ -211,6 +214,12 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     this.pausaUsuario = false;
     this.primeiroPlaying = true;
     this._carregando = true;
+    /* Mata contagem de "próximo" pendente do episódio anterior — timer velho
+       disparando em cima do episódio novo era o que pulava um episódio. */
+    this.limparCountdownProximoEp();
+    this.consecutiveEpisodes = 0;
+    if (this.dom.tbNext) this.dom.tbNext.classList.toggle("hidden", !this.temProximoEpisodio());
+    if (this.dom.tbPrev) this.dom.tbPrev.classList.toggle("hidden", !this.temAnteriorEpisodio());
     this.esconderSkipHud();
     this.mostrarPausa(false);
     this.atualizarTransport();
@@ -492,6 +501,8 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
   _proto.elTransport = function elTransport(id) {
     if (id === "back") return this.dom.tbBack;
     if (id === "fwd") return this.dom.tbFwd;
+    if (id === "prev") return this.dom.tbPrev;
+    if (id === "next") return this.dom.tbNext;
     if (id === "gear") return this.dom.tbGear;
     return this.dom.tbPlay;
   };
@@ -550,6 +561,17 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     }
     if (qual === "gear") {
       this.abrirAjustes();
+      return;
+    }
+    if (qual === "next") {
+      /* Botão Próximo: troca manual, ignora o autoNext desligado. */
+      if (this.base.callbacks && this.base.callbacks.onNextManual) this.base.callbacks.onNextManual();
+      else this.tocarProximoEpisodio();
+      return;
+    }
+    if (qual === "prev") {
+      /* Botão Anterior: troca manual para o episódio tocável anterior. */
+      if (this.base.callbacks && this.base.callbacks.onPrevManual) this.base.callbacks.onPrevManual();
       return;
     }
     if (this.video && !this.video.paused) this.pausaUsuario = true;
@@ -669,20 +691,77 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
       return m.tipo === "creditos" && cur >= m.inicio;
     });
     var nosFinais = dur > 60 && dur - cur <= 30;
-    if ((credito || nosFinais) && !this.nextEpCountdownTimer && this.temProximoEpisodio()) {
+    if ((credito || nosFinais) && !this.nextEpCountdownTimer && !this.nextEpStaticCard && this.temProximoEpisodio()) {
       this.iniciarCountdownProximoEp();
     }
   };
+  _proto.numTempEp = function numTempEp(v) {
+    var n = parseInt(v, 10);
+    return isNaN(n) ? String(v || "").toLowerCase() : String(n);
+  };
+  /* Próximo episódio tocável: ignora duplicata do atual (mesma T/E de outra
+     fonte) e episódios sem fonte, no máximo 3 pulos. */
+  _proto.proximoEpInfo = function proximoEpInfo() {
+    if (!this.vodItem || this.vodItem.type !== "series" || !this.currentEp) return null;
+    var lista = this.episodesList || [];
+    var idx = lista.indexOf(this.currentEp);
+    if (idx < 0) return null;
+    var cur = lista[idx];
+    var mortos = 0;
+    for (var i = idx + 1; i < lista.length; i++) {
+      var cand = lista[i];
+      if (!cand) continue;
+      if (this.numTempEp(cand.season) === this.numTempEp(cur.season) && this.numTempEp(cand.episode) === this.numTempEp(cur.episode)) continue;
+      if (!(cand.sources && cand.sources.length)) {
+        mortos++;
+        if (mortos >= 3) return null;
+        continue;
+      }
+      return { ep: cand, idx: i };
+    }
+    return null;
+  };
   _proto.temProximoEpisodio = function temProximoEpisodio() {
-    if (!this.vodItem || this.vodItem.type !== "series" || !this.currentEp) return false;
-    var idx = (this.episodesList || []).indexOf(this.currentEp);
-    return idx >= 0 && idx < this.episodesList.length - 1;
+    return !!this.proximoEpInfo();
+  };
+  /* Episódio anterior tocável: mesmo critério do próximo (sem duplicata nem
+     morto), andando para trás no máximo 3 posições úteis. */
+  _proto.anteriorEpInfo = function anteriorEpInfo() {
+    if (!this.vodItem || this.vodItem.type !== "series" || !this.currentEp) return null;
+    var lista = this.episodesList || [];
+    var idx = lista.indexOf(this.currentEp);
+    if (idx <= 0) return null;
+    var cur = lista[idx];
+    var mortos = 0;
+    for (var i = idx - 1; i >= 0; i--) {
+      var cand = lista[i];
+      if (!cand) continue;
+      if (this.numTempEp(cand.season) === this.numTempEp(cur.season) && this.numTempEp(cand.episode) === this.numTempEp(cur.episode)) continue;
+      if (!(cand.sources && cand.sources.length)) {
+        mortos++;
+        if (mortos >= 3) return null;
+        continue;
+      }
+      return { ep: cand, idx: i };
+    }
+    return null;
+  };
+  _proto.temAnteriorEpisodio = function temAnteriorEpisodio() {
+    return !!this.anteriorEpInfo();
   };
   _proto.iniciarCountdownProximoEp = function iniciarCountdownProximoEp() {
     var _this3 = this;
     if (this.idlePromptActive) return;
+    /* AutoNext desligado: card parado (OK assiste, VOLTAR fecha), sem avançar
+       sozinho. Ligado: contagem de 10s e avanço. */
+    if (window.SaimoAjustes && SaimoAjustes.get("autoNext") === false) {
+      this.mostrarCardProximoEstatico();
+      return;
+    }
+    var info = this.proximoEpInfo();
+    if (!info) return;
     this.nextEpSecondsLeft = 10;
-    var proxEp = this.episodesList[(this.episodesList || []).indexOf(this.currentEp) + 1];
+    var proxEp = info.ep;
     if (this.dom.nextTitle) {
       this.dom.nextTitle.textContent = proxEp ? "T" + proxEp.season + " \xB7 E" + proxEp.episode + ": " + (proxEp.title || "Próximo episódio") : "Próximo episódio";
     }
@@ -711,11 +790,16 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
       clearInterval(this.nextEpCountdownTimer);
       this.nextEpCountdownTimer = null;
     }
+    this.nextEpStaticCard = false;
     if (this.dom.nextCard) this.dom.nextCard.classList.add("hidden");
   };
   _proto.tocarProximoEpisodio = function tocarProximoEpisodio() {
     this.limparCountdownProximoEp();
-    if (this.base.callbacks && this.base.callbacks.onEnded) {
+    /* Avanço manual (contagem concluída, OK no card, botão): onNextManual —
+       onEnded seria filtrado pelo app no VOD (dono único é este player). */
+    if (this.base.callbacks && this.base.callbacks.onNextManual) {
+      this.base.callbacks.onNextManual();
+    } else if (this.base.callbacks && this.base.callbacks.onEnded) {
       this.base.callbacks.onEnded(this.base.currentChannel);
     }
   };
@@ -735,12 +819,24 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
   _proto.handleVideoEnded = function handleVideoEnded() {
     this.saveProgressNow(true);
     if (this.temProximoEpisodio()) {
-      this.tocarProximoEpisodio();
+      /* AutoNext off: card parado esperando OK em vez de avançar sozinho. */
+      if (window.SaimoAjustes && SaimoAjustes.get("autoNext") === false) this.mostrarCardProximoEstatico();
+      else this.tocarProximoEpisodio();
     } else {
       this.base.showStatus("Fim da reprodução");
       this.showOSD(4000);
     }
-  }
+  };
+  _proto.mostrarCardProximoEstatico = function mostrarCardProximoEstatico() {
+    var info = this.proximoEpInfo();
+    if (!info) return;
+    this.nextEpStaticCard = true;
+    var proxEp = info.ep;
+    if (this.dom.nextTitle) {
+      this.dom.nextTitle.textContent = "T" + proxEp.season + " \xB7 E" + proxEp.episode + ": " + (proxEp.title || "Próximo episódio") + " — OK para assistir";
+    }
+    if (this.dom.nextCard) this.dom.nextCard.classList.remove("hidden");
+  };
 
   // ── Painel de Configurações ────────────────────────────────────
 ;
@@ -1122,11 +1218,12 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
       return true;
     }
 
-    // 4. Cartão Próximo Episódio Ativo
-    if (this.nextEpCountdownTimer) {
+    // 4. Cartão Próximo Episódio Ativo (contagem ou parado no autoNext off)
+    if (this.nextEpCountdownTimer || this.nextEpStaticCard) {
       if (code === 13) {
-        // OK
-        this.tocarProximoEpisodio();
+        // OK — assiste o próximo agora
+        this.limparCountdownProximoEp();
+        if (this.base.callbacks && this.base.callbacks.onNextManual) this.base.callbacks.onNextManual();
         return true;
       }
       if (code === 461 || code === 27) {

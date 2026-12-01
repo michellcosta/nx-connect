@@ -1078,7 +1078,7 @@ var SaimoXtream = (function () {
       var hit = null;
       var j;
       for (j = 0; j < out.length; j++) {
-        if (String(out[j].season) === String(xe.season) && String(out[j].episode) === String(xe.episode)) {
+        if (String(parseInt(out[j].season, 10)) === String(parseInt(xe.season, 10)) && String(parseInt(out[j].episode, 10)) === String(parseInt(xe.episode, 10))) {
           hit = out[j];
           break;
         }

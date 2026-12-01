@@ -424,6 +424,19 @@ document.addEventListener("DOMContentLoaded", function () {
         if (window.SaimoDiagnostico) SaimoDiagnostico.logEvento("armazenamento_erro", "saimo_history: " + ((e && e.message) || ""));
       }
     }
+    /* Índice do episódio salvo: prefere temporada/episódio (imune a
+       reordenação da lista — Xtream/lista M3U entrando muda a ordem) e
+       usa a posição só como reserva. */
+    function indiceEpSalvo(eps, last) {
+      if (!eps || !eps.length || !last) return -1;
+      if (last.epSeason != null && last.epEpisode != null) {
+        for (var i = 0; i < eps.length; i++) {
+          var e = eps[i];
+          if (e && numTempEp(e.season) === numTempEp(last.epSeason) && numTempEp(e.episode) === numTempEp(last.epEpisode)) return i;
+        }
+      }
+      return last.epIndex >= 0 && last.epIndex < eps.length ? last.epIndex : -1;
+    }
     function getLastLive() {
       try {
         return JSON.parse(localStorage.getItem("saimo_last_live") || "null");
@@ -527,19 +540,38 @@ document.addEventListener("DOMContentLoaded", function () {
             sources: channel.sources,
             seriesItem: currentSeriesItem,
             epIndex: currentPlayingEpIndex,
+            epSeason: ep ? ep.season : null,
+            epEpisode: ep ? ep.episode : null,
             section: currentSection,
             timestamp: Date.now()
           });
         }
       },
       onEnded: function onEnded() {
+        /* Fim do vídeo no VOD é do player-vod (ele mostra card/avança); os
+           dois caminhos chamando juntos também contribuía para pular ep. */
+        if (window.saimoVodPlayer && saimoVodPlayer.active) return;
         playNextEpisode(true);
       },
       onCredits: function onCredits() {
+        /* No VOD o card de próximo é do player-vod (contagem de 10s, ou card
+           parado esperando OK quando o autoNext está desligado). */
+        if (window.saimoVodPlayer && saimoVodPlayer.active) return;
         showNextEpisodeCard();
       },
       onAutoNext: function onAutoNext() {
+        /* Auto-avanço nos créditos é do player-vod agora — duas chamadas na
+           mesma virada é o que pulava um episódio. */
+        if (window.saimoVodPlayer && saimoVodPlayer.active) return;
         playNextEpisode(true);
+      },
+      onNextManual: function onNextManual() {
+        /* Botão Próximo do player-vod: manual, vale mesmo com autoNext off. */
+        playNextEpisode(false);
+      },
+      onPrevManual: function onPrevManual() {
+        /* Botão Anterior do player-vod. */
+        playEpisodioAnterior();
       },
       onPlaying: function onPlaying(ch, idx) {
         saveLastLive(ch, idx);
@@ -5347,9 +5379,63 @@ document.addEventListener("DOMContentLoaded", function () {
       return _ligarColecao.apply(this, arguments);
     }
     function montarFavoritos() {
+      /* Coleções e rádios carregados primeiro: doramas/animes da RedeFlix e
+         os logos dos rádios entram na classificação/cover dos favoritos. */
+      var pedidos = [garantirColecao("animes"), garantirColecao("doramas")];
+      if (window.SaimoExtra && SaimoExtra.radios) pedidos.push(SaimoExtra.radios().catch(function () {
+        return [];
+      }));
+      return Promise.all(pedidos).catch(function () {
+        return null;
+      }).then(function () {
+        return montarFavoritosRows();
+      });
+    }
+    function montarFavoritosRows() {
       var filmes = [];
       var series = [];
+      var animes = [];
+      var doramas = [];
       var canais = [];
+      var radios = [];
+      var outros = [];
+      /* Mesma regra das abas: dorama pelo nome/categoria/coleção, anime pelo
+         itemPareceAnime (coleção + /anime/ + gênero Animação no TMDB). */
+      var ehDorama = function ehDorama(s, nome) {
+        if (s && (s.colecao === "doramas" || s.kind === "dorama" || s.marca === "d")) return true;
+        if (/dorama/i.test(String(nome) + " " + String(s && s.category || ""))) return true;
+        return !!emColecao(colecaoCache.doramas, nome);
+      };
+      var emColecao = function emColecao(cache, nome) {
+        var alvo = fold(nome);
+        var alvo2 = fold(stripYear(nome));
+        var lista = cache || [];
+        for (var i = 0; i < lista.length; i++) {
+          var t = fold(lista[i].title || lista[i].name || "");
+          if (t === alvo || t === alvo2) return lista[i];
+        }
+        return null;
+      };
+      var fichaDe = function fichaDe(nome, ehSerie) {
+        var ls = window.SaimoFicha && SaimoFicha.lista && (ehSerie ? SaimoFicha.lista.s : SaimoFicha.lista.f) || [];
+        var alvo = fold(nome);
+        var alvo2 = fold(stripYear(nome));
+        for (var i = 0; i < ls.length; i++) {
+          var r = ls[i];
+          if (!r || !r.titulo) continue;
+          var t = fold(r.titulo);
+          if (t === alvo || t === alvo2) return r;
+        }
+        return null;
+      };
+      var radioDe = function radioDe(nome) {
+        var radios = window.SaimoExtra && SaimoExtra.radiosCache || [];
+        var alvo = fold(nome);
+        for (var i = 0; i < radios.length; i++) {
+          if (fold(radios[i].name || "") === alvo) return radios[i];
+        }
+        return null;
+      };
       getFavorites().forEach(function (n) {
         var m = lookupVod(n, "movie");
         if (m) {
@@ -5358,18 +5444,75 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         var s = lookupVod(n, "series");
         if (s) {
-          series.push(cardDoAcervo(s, true));
+          var card = cardDoAcervo(s, true);
+          if (ehDorama(s, n)) doramas.push(card);else if (itemPareceAnime(s)) animes.push(card);else series.push(card);
           return;
         }
         var ch = canalPorNome(n);
-        if (ch) canais.push(Object.assign({
-          type: "channel",
-          title: ch.name
-        }, ch));
+        if (ch) {
+          canais.push(Object.assign({
+            type: "channel",
+            title: ch.name
+          }, ch));
+          return;
+        }
+        /* Rádio favorito: logo do SaimoExtra como capa, OK toca. */
+        var radio = window.SaimoExtra ? radioDe(n) : null;
+        if (radio) {
+          radios.push({
+            type: "radio",
+            title: radio.name,
+            name: radio.name,
+            posterUrl: radio.logo || "",
+            logo: radio.logo || "",
+            url: radio.url,
+            sources: []
+          });
+          return;
+        }
+        /* Acervo por letra não conhece (só chega por demanda): tenta as
+           coleções Animes/Doramas e então as fichas de 51k títulos do IPK —
+           filmes também, cada um com o type certo para abrir a tela certa. */
+        var naColecao = emColecao(colecaoCache.doramas, n);
+        if (naColecao) {
+          doramas.push(naColecao);
+          return;
+        }
+        naColecao = emColecao(colecaoCache.animes, n);
+        if (naColecao) {
+          animes.push(naColecao);
+          return;
+        }
+        var recF = fichaDe(n, false);
+        if (recF) {
+          var cardFilme = cardDoAcervo(SaimoFicha.cardDeRec(recF, false), false);
+          if (/dorama/i.test(String(n) + " " + String(recF.generos || []))) doramas.push(cardFilme);else if (itemPareceAnime({
+            title: n,
+            category: (recF.generos || []).join(" ")
+          })) animes.push(cardFilme);else filmes.push(cardFilme);
+          return;
+        }
+        var rec = fichaDe(n, true);
+        if (rec) {
+          var cardF = cardDoAcervo(SaimoFicha.cardDeRec(rec, true), true);
+          if (/dorama/i.test(String(n) + " " + String(rec.generos || []))) doramas.push(cardF);else if (itemPareceAnime({
+            title: n,
+            category: (rec.generos || []).join(" ")
+          })) animes.push(cardF);else series.push(cardF);
+          return;
+        }
+        /* Nada achou (título que saiu do catálogo…): continua visível na
+           fileira Outros, sem capa — não existe capa para buscar. */
+        outros.push({
+          type: "series",
+          title: n,
+          name: n,
+          sources: []
+        });
       });
       var rows = [];
       if (canais.length) rows.push({
-        title: "Canais",
+        title: "Canais ao vivo",
         items: canais,
         wide: true
       });
@@ -5381,6 +5524,26 @@ document.addEventListener("DOMContentLoaded", function () {
       if (series.length) rows.push({
         title: "Séries",
         items: series,
+        wide: false
+      });
+      if (animes.length) rows.push({
+        title: "Animes",
+        items: animes,
+        wide: false
+      });
+      if (doramas.length) rows.push({
+        title: "Doramas",
+        items: doramas,
+        wide: false
+      });
+      if (radios.length) rows.push({
+        title: "Rádios",
+        items: radios,
+        wide: false
+      });
+      if (outros.length) rows.push({
+        title: "Outros",
+        items: outros,
         wide: false
       });
       return rows;
@@ -6608,13 +6771,18 @@ document.addEventListener("DOMContentLoaded", function () {
                 break;
               }
               return _context14.a(2);
-            case 1:
-              telaAcervo = "browse";
-              returnScreen = "browse";
-              if (item.type === "series") openSeriesScreen(item);else openInfoPanel(item);
-              enrichItem(item).then(function () {
-                return ligarColecao(item);
-              }).catch(function () {});
+          case 1:
+            telaAcervo = "browse";
+            returnScreen = "browse";
+            if (item.type === "radio") {
+              /* Rádio da fileira de Favoritos: OK toca direto (mini-player). */
+              playRadio(item);
+              return _context14.a(2);
+            }
+            if (item.type === "series") openSeriesScreen(item);else openInfoPanel(item);
+            enrichItem(item).then(function () {
+              return ligarColecao(item);
+            }).catch(function () {});
             case 2:
               return _context14.a(2);
           }
@@ -7784,7 +7952,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var eps = currentSeriesItem && currentSeriesItem.episodes || [];
       var last = getLastWatched();
       if (last && last.seriesItem && currentSeriesItem && last.seriesItem.title === currentSeriesItem.title && last.epIndex >= 0) {
-        var ep = eps[last.epIndex];
+        var ep = eps[indiceEpSalvo(eps, last)];
         if (ep) return "▶  Continuar " + ep.title;
       }
       var first = eps[0];
@@ -8475,7 +8643,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!seriesSeasons.length) seriesSeasons = ["1"];
       startSeason = seriesSeasons[0];
       if (last && last.seriesItem && last.seriesItem.title === item.title && last.epIndex >= 0) {
-        ep = eps[last.epIndex];
+        ep = eps[indiceEpSalvo(eps, last)];
         if (ep) startSeason = String(ep.season);
       }
       seriesSeasonIndex = Math.max(0, seriesSeasons.indexOf(startSeason));
@@ -8672,7 +8840,7 @@ document.addEventListener("DOMContentLoaded", function () {
       syncSeriesEpisodeLists();
       var last = getLastWatched();
       if (last && last.seriesItem && currentSeriesItem && last.seriesItem.title === currentSeriesItem.title && last.epIndex >= 0) {
-        playSelectedEpisode(last.epIndex);
+        playSelectedEpisode(indiceEpSalvo(currentSeriesItem.episodes, last));
         return;
       }
       var ep = seriesEpisodesView[0];
@@ -8879,27 +9047,79 @@ document.addEventListener("DOMContentLoaded", function () {
       }));
       return _autoLoadSubtitles.apply(this, arguments);
     }
+    /* Próximo episódio tocável a partir de um índice: ignora duplicata do
+       atual (mesma T/E vinda de outra fonte com texto diferente, "01"×"1")
+       e episódios sem fonte nenhuma (morto no provedor), no máximo 3 pulos. */
+    function proximoIndiceDeEpisodio(fromIdx, eps) {
+      eps = eps || [];
+      var atual = eps[fromIdx];
+      var mortos = 0;
+      for (var i = fromIdx + 1; i < eps.length; i++) {
+        var cand = eps[i];
+        if (!cand) continue;
+        if (atual && numTempEp(cand.season) === numTempEp(atual.season) && numTempEp(cand.episode) === numTempEp(atual.episode)) continue;
+        if (!(cand.sources && cand.sources.length)) {
+          mortos++;
+          if (mortos >= 3) return -1;
+          continue;
+        }
+        return i;
+      }
+      return -1;
+    }
+    function numTempEp(v) {
+      var n = parseInt(v, 10);
+      return isNaN(n) ? String(v || "").toLowerCase() : String(n);
+    }
     function showNextEpisodeCard() {
       if (!currentSeriesItem || currentPlayingEpIndex < 0) return;
-      var nextIdx = currentPlayingEpIndex + 1;
-      var next = currentSeriesItem.episodes[nextIdx];
+      var nextIdx = proximoIndiceDeEpisodio(currentPlayingEpIndex, currentSeriesItem.episodes);
+      var next = nextIdx >= 0 ? currentSeriesItem.episodes[nextIdx] : null;
       if (!next) return;
       nextEpisodePending = nextIdx;
       nextCardVisible = true;
       if (nextEpTitle) nextEpTitle.textContent = next.title;
       if (osdElements.nextEpCard) osdElements.nextEpCard.classList.remove("hidden");
     }
+    /* Botão Anterior do player: episódio tocável anterior (espelho do
+       próximo — pula duplicata e morto, máximo 3). */
+    function playEpisodioAnterior() {
+      if (!currentSeriesItem || currentPlayingEpIndex < 0) return false;
+      var eps = currentSeriesItem.episodes || [];
+      var atual = eps[currentPlayingEpIndex];
+      var mortos = 0;
+      for (var i = currentPlayingEpIndex - 1; i >= 0; i--) {
+        var cand = eps[i];
+        if (!cand) continue;
+        if (atual && numTempEp(cand.season) === numTempEp(atual.season) && numTempEp(cand.episode) === numTempEp(atual.episode)) continue;
+        if (!(cand.sources && cand.sources.length)) {
+          mortos++;
+          if (mortos >= 3) break;
+          continue;
+        }
+        playSelectedEpisode(i);
+        return true;
+      }
+      if (player) player.showStatus("Este é o primeiro episódio.");
+      return false;
+    }
     function playNextEpisode(auto) {
       if (!currentSeriesItem || currentPlayingEpIndex < 0) return false;
       if (playNextEpisode.busy) return false;
-      var nextIdx = currentPlayingEpIndex + 1;
-      if (nextIdx >= (currentSeriesItem.episodes || []).length) return false;
+      /* Auto-avanço em cascata (créditos + fim + listener duplo chegando em
+         sequência) avançava dois de uma vez: 5s de trava entre autos. */
+      if (auto && Date.now() - (playNextEpisode._ultAuto || 0) < 5000) return false;
+      var nextIdx = proximoIndiceDeEpisodio(currentPlayingEpIndex, currentSeriesItem.episodes);
+      if (nextIdx < 0) return false;
       if (auto && window.SaimoAjustes && SaimoAjustes.get("autoNext") === false && !nextCardVisible) {
         showNextEpisodeCard();
         return false;
       }
       playNextEpisode.busy = true;
-      if (auto) player.showStatus("Próximo episódio...");
+      if (auto) {
+        player.showStatus("Próximo episódio...");
+        playNextEpisode._ultAuto = Date.now();
+      }
       setTimeout(function () {
         playNextEpisode.busy = false;
         playSelectedEpisode(nextIdx);
@@ -14737,8 +14957,9 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!last || !last.sources) return;
         if (last.seriesItem && last.epIndex >= 0) {
           currentSeriesItem = last.seriesItem;
-          currentPlayingEpIndex = last.epIndex;
-          var ep = (last.seriesItem.episodes || [])[last.epIndex];
+          currentPlayingEpIndex = indiceEpSalvo(last.seriesItem.episodes, last);
+          if (currentPlayingEpIndex < 0) currentPlayingEpIndex = last.epIndex;
+          var ep = (last.seriesItem.episodes || [])[currentPlayingEpIndex];
           launchPlayer({
             name: last.seriesItem.title + (ep ? " - " + ep.title : ""),
             category: "Serie On Demand",
