@@ -15194,6 +15194,86 @@ document.addEventListener("DOMContentLoaded", function () {
         if (btnResumePlay) btnResumePlay.click();
       }
     });
+    /* ===== Ordens do celular (Controle-LG): o controle faz launch do Saimo
+       com um JSON em "params" do webOS. Chega no boot e a cada relançamento
+       com o app aberto (appinfo handlesRelaunch: true + webOSRelaunch).
+       Dentro de iniciarApp: precisa de openSearch/liveChannels/lookupVod. ===== */
+  function lerOrdemExterna() {
+    try {
+      var bruto = window.webOSSystem && webOSSystem.launchParams || window.PalmSystem && PalmSystem.launchParams || "";
+      if (!bruto) return null;
+      var ordem = typeof bruto === "string" ? JSON.parse(bruto) : bruto;
+      return ordem && ordem.acao ? ordem : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function canalExternoPorNome(nome) {
+    var alvo = fold(nome);
+    var lista = liveChannels();
+    var i, c, t;
+    for (i = 0; i < lista.length; i++) {
+      c = lista[i];
+      t = fold(c.name || c.title || "");
+      if (t === alvo || t.indexOf(alvo) === 0 || alvo.indexOf(t) === 0) return c;
+    }
+    return null;
+  }
+  function abrirBuscaExterna(texto) {
+    try {
+      openSearch().then(function () {
+        searchQuery = String(texto || "");
+        renderSearchQuery();
+        performSearch(searchQuery);
+      }).catch(function (e) {
+        if (window.SaimoDiagnostico) SaimoDiagnostico.logEvento("busca_externa_erro", (e && e.message) || String(e));
+      });
+    } catch (e) {
+      if (window.SaimoDiagnostico) SaimoDiagnostico.logEvento("busca_externa_erro", (e && e.message) || String(e));
+    }
+  }
+  function executarOrdemExterna() {
+    var ordem = lerOrdemExterna();
+    if (!ordem) return;
+    try {
+      if (ordem.acao === "abrirCanal" && ordem.nome) {
+        var tentarCanal = function tentarCanal(vez) {
+          var c = canalExternoPorNome(ordem.nome);
+          if (c) {
+            launchPlayer({
+              name: c.name,
+              category: c.category,
+              logo: c.logo || c.posterUrl || "",
+              isLive: true,
+              sources: c.sources || []
+            }, c, null);
+          } else if (vez < 3) setTimeout(function () {
+            tentarCanal(vez + 1);
+          }, 3000);
+          else player.showStatus("Canal não encontrado: " + ordem.nome);
+        };
+        tentarCanal(0);
+      } else if (ordem.acao === "abrirTitulo" && ordem.titulo) {
+        var item = lookupVod(ordem.titulo, "series") || lookupVod(ordem.titulo, "movie");
+        if (item && item.type === "series") openSeriesScreen(item);
+        else if (item) openInfoPanel(item);
+        else abrirBuscaExterna(ordem.titulo);
+      } else if (ordem.acao === "buscar" && ordem.texto) {
+        abrirBuscaExterna(ordem.texto);
+      }
+    } catch (e) {
+      if (window.SaimoDiagnostico) SaimoDiagnostico.logEvento("ordem_externa_erro", (e && e.message) || "");
+    }
+  }
+  document.addEventListener("webOSRelaunch", function () {
+    executarOrdemExterna();
+  });
+  document.addEventListener("relaunch", function () {
+    executarOrdemExterna();
+  });
+  setTimeout(function () {
+    executarOrdemExterna();
+  }, 2500);
   };
   /* O início continua ATRAVÉS da abertura (quandoTerminar): ela remove e
      devolve o <video> do player do DOM por causa do decodificador único da LG —
@@ -15203,6 +15283,9 @@ document.addEventListener("DOMContentLoaded", function () {
   /* Sem modo básico: todas as TVs rodam no mesmo modo (capas w342 e limites
      das modernas). O aviso de "TV antiga" saiu junto. */
   if (window.SaimoAbertura) SaimoAbertura.quandoTerminar(iniciarApp);else iniciarApp();
+  setTimeout(function () {
+    executarOrdemExterna();
+  }, 2500);
 });
 
 /* Ajusta a escala do app quando a janela for mais estreita que o design de TV (1920).
