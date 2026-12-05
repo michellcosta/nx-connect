@@ -15393,6 +15393,8 @@ document.addEventListener("DOMContentLoaded", function () {
         else abrirBuscaExterna(ordem.titulo);
       } else if (ordem.acao === "assistir" && ordem.titulo) {
         assistirDaPonte(ordem);
+      } else if (ordem.acao === "marcarFavorito" && ordem.titulo) {
+        marcarFavoritoDaPonte(ordem);
       } else if (ordem.acao === "buscar" && ordem.texto) {
         sairDoPlayerSeAberto();
         abrirBuscaExterna(ordem.texto);
@@ -15672,6 +15674,7 @@ document.addEventListener("DOMContentLoaded", function () {
         sinopse: String(f.sinopse || item.overview || item.sinopse || "").slice(0, 900),
         generos: (f.generos || []).slice(0, 3).join(" · "),
         nota: f.nota || 0,
+        favorito: isFavorited(String(item.title || titulo)),
         classificacao: String(f.classificacao || ""),
         temporadas: f.temporadas || 0,
         audios: audios,
@@ -15805,6 +15808,82 @@ document.addEventListener("DOMContentLoaded", function () {
       cb((e && e.message) || "jogos indisponíveis");
     });
   }
+  /* Favoritos com capa e tipo: antes só havia o nome, e o celular chutava "série". */
+  function favoritosParaPonte() {
+    var out = [];
+    getFavorites().slice(0, 80).forEach(function (nome) {
+      var it = lookupVod(nome, "series") || lookupVod(nome, "movie");
+      if (it) {
+        capaJaPronta(it);
+        out.push(itemParaPonte(it, it.type === "series" ? "series" : "movie"));
+        return;
+      }
+      var c = canalExternoPorNome(nome);
+      if (c) {
+        var o = itemParaPonte(c, "channel");
+        o.capa = String(c.logo || c.posterUrl || "");
+        out.push(o);
+        return;
+      }
+      /* Nome que o acervo não tem mais: ainda aparece (dá para abrir a busca pelo nome). */
+      out.push({ titulo: String(nome), tipo: "series", ano: 0, capa: "", sinopse: "", categoria: "" });
+    });
+    return out;
+  }
+  function continuarParaPonte() {
+    var ultimo = getLastWatched();
+    return historicoResumivel(ultimo) ? {
+      titulo: String(ultimo.name || ""),
+      pos: Math.floor(ultimo.currentTime || 0),
+      dur: Math.floor(ultimo.duration || 0),
+      capa: String(ultimo.logo || "")
+    } : null;
+  }
+  /* Fileiras para a aba Descobrir do celular: as mesmas "em alta", lançamentos e gêneros da TV. */
+  function descobrirParaPonte(args, cb) {
+    var respondeu = false;
+    function fim(filas) {
+      if (respondeu) return;
+      respondeu = true;
+      var esconder = window.SaimoAdultos && SaimoAdultos.esconder();
+      var rows = [];
+      (filas || []).forEach(function (f) {
+        if (rows.length >= 10) return;
+        var itens = [];
+        (f.items || []).forEach(function (it) {
+          if (!it || !(it.title || it.name) || itens.length >= 18) return;
+          var tipo = it.type === "series" || it.marca === "s" ? "series" : "movie";
+          capaJaPronta(it);
+          itens.push(it.type ? it : Object.assign({}, it, { type: tipo }));
+        });
+        if (esconder) itens = SaimoAdultos.filtrar(itens);
+        if (itens.length < 4) return;
+        rows.push({
+          titulo: String(f.title || ""),
+          itens: itens.map(function (it) {
+            return itemParaPonte(it, it.type === "series" || it.marca === "s" ? "series" : "movie");
+          })
+        });
+      });
+      cb(null, { continuar: continuarParaPonte(), filas: rows });
+    }
+    setTimeout(function () {
+      fim([]);
+    }, 12000);
+    try {
+      destaquesFilas().then(fim, function () {
+        fim([]);
+      });
+    } catch (e) {
+      fim([]);
+    }
+  }
+  function marcarFavoritoDaPonte(ordem) {
+    var titulo = String(ordem.titulo || "").trim();
+    if (!titulo) return;
+    var quer = ordem.ligar !== false;
+    if (isFavorited(titulo) !== quer) toggleFavorite({ title: titulo });
+  }
   function minhaListaParaPonte(args, cb) {
     var ultimo = getLastWatched();
     var cont = historicoResumivel(ultimo) ? {
@@ -15813,7 +15892,7 @@ document.addEventListener("DOMContentLoaded", function () {
       dur: Math.floor(ultimo.duration || 0),
       capa: String(ultimo.logo || "")
     } : null;
-    cb(null, { continuar: cont, favoritos: getFavorites().slice(0, 60) });
+    cb(null, { continuar: cont, favoritos: getFavorites().slice(0, 60), itens: favoritosParaPonte() });
   }
   if (window.SaimoPonte) {
     SaimoPonte.definirEstado(estadoPonte);
@@ -15823,6 +15902,7 @@ document.addEventListener("DOMContentLoaded", function () {
     SaimoPonte.responder("busca", buscaParaPonte);
     SaimoPonte.responder("episodios", episodiosParaPonte);
     SaimoPonte.responder("detalhe", detalheParaPonte);
+    SaimoPonte.responder("descobrir", descobrirParaPonte);
     SaimoPonte.responder("faixas", faixasParaPonte);
     SaimoPonte.responder("agora", agoraParaPonte);
     SaimoPonte.responder("jogos", jogosParaPonte);
