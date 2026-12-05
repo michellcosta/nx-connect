@@ -15308,6 +15308,36 @@ document.addEventListener("DOMContentLoaded", function () {
     } else if (ao === "favoritar") {
       var alvo = currentSeriesItem && !player.isLive ? currentSeriesItem : player.currentChannel;
       toggleFavorite(alvo);
+    } else if (ao === "episodio") {
+      var epIdx = parseInt(ordem.indice, 10);
+      var epsOrdem = currentSeriesItem && currentSeriesItem.episodes;
+      if (!epsOrdem || !(epIdx >= 0 && epIdx < epsOrdem.length)) avisoOrdem("Episódio indisponível");
+      else playSelectedEpisode(epIdx);
+    } else if (ao === "fonte") {
+      var fonteIdx = parseInt(ordem.indice, 10);
+      var fontesOrdem = player.currentChannel && player.currentChannel.sources || [];
+      if (fonteIdx >= 0 && fonteIdx < fontesOrdem.length) player.playSourceIndex(fonteIdx);
+    } else if (ao === "legenda") {
+      if (!window.SaimoLegendas) return true;
+      if (ordem.desligar) {
+        SaimoLegendas.desligar();
+        SaimoLegendas.guardarIdioma("");
+        ponteLegendaAtiva = "";
+        avisoOrdem("Legendas desligadas");
+      } else if (ordem.atraso) {
+        var dAtraso = Math.max(-5, Math.min(5, parseFloat(ordem.atraso) || 0));
+        SaimoLegendas.atraso = Math.max(-30, Math.min(30, (SaimoLegendas.atraso || 0) + dAtraso));
+        avisoOrdem("Atraso " + (SaimoLegendas.atraso >= 0 ? "+" : "") + SaimoLegendas.atraso.toFixed(1) + "s");
+      } else {
+        var opLeg = ponteLegendas[String(ordem.id || "")];
+        if (opLeg) {
+          SaimoLegendas.guardarIdioma(opLeg.idioma);
+          SaimoLegendas.carregar(opLeg).then(function () {
+            ponteLegendaAtiva = opLeg.id;
+            avisoOrdem("Legenda: " + opLeg.rotulo);
+          });
+        }
+      }
     } else return false;
     return true;
   }
@@ -15485,6 +15515,67 @@ document.addEventListener("DOMContentLoaded", function () {
       cb(null, { lista: out });
     });
   }
+  /* ===== Episódios e faixas (versão/áudio e legenda) para o celular ===== */
+  var ponteLegendas = {};
+  var ponteLegendaAtiva = "";
+  function episodiosParaPonte(args, cb) {
+    var serie = currentSeriesItem;
+    if (!serie || !serie.episodes || !noPlayer() || player.isLive) return cb(null, { serie: "", atual: -1, lista: [] });
+    var eps = serie.episodes;
+    var lista = [];
+    for (var i = 0; i < eps.length && lista.length < 600; i++) {
+      var ep = eps[i];
+      if (!ep) continue;
+      lista.push({
+        i: i,
+        temporada: parseInt(ep.season, 10) || 0,
+        numero: parseInt(ep.episode, 10) || 0,
+        titulo: String(ep.title || "").slice(0, 90)
+      });
+    }
+    cb(null, { serie: String(serie.title || ""), atual: currentPlayingEpIndex, lista: lista });
+  }
+  function faixasParaPonte(args, cb) {
+    var out = { fontes: [], legendas: [], legendaLigada: false, atraso: 0, podeLegenda: false };
+    if (!noPlayer()) return cb(null, out);
+    var srcs = player.currentChannel && player.currentChannel.sources || [];
+    var atual = player.currentSourceIndex || 0;
+    for (var i = 0; i < srcs.length && i < 30; i++) {
+      var s = srcs[i] || {};
+      var aud = String(s.audio || "").toUpperCase();
+      out.fontes.push({ i: i, rotulo: (aud ? aud + " · " : "") + (s.quality || "Fonte " + (i + 1)), ativa: i === atual });
+    }
+    if (window.SaimoLegendas) {
+      out.legendaLigada = (SaimoLegendas.falas || []).length > 0;
+      out.atraso = SaimoLegendas.atraso || 0;
+    }
+    if (player.isLive || !playingVodItem || !window.SaimoLegendas || !window.SaimoFicha) return cb(null, out);
+    out.podeLegenda = true;
+    var isSeries = playingVodItem.type === "series";
+    var ep = currentSeriesItem && currentPlayingEpIndex >= 0 ? currentSeriesItem.episodes[currentPlayingEpIndex] : null;
+    var temp = ep ? parseInt(ep.season, 10) || 0 : 0;
+    var nEp = ep ? parseInt(ep.episode, 10) || 0 : 0;
+    var respondeu = false;
+    function fim() {
+      if (respondeu) return;
+      respondeu = true;
+      cb(null, out);
+    }
+    /* Legenda vem da internet: o que já deu em 9 s vale (as fontes já estão prontas). */
+    setTimeout(fim, 9000);
+    SaimoFicha.ensureIndex().then(function () {
+      return SaimoFicha.buscarId(playingVodItem.title, isSeries);
+    }).then(function (tmdb) {
+      return SaimoLegendas.opcoes(tmdb, isSeries, temp, nEp);
+    }).then(function (ops) {
+      ponteLegendas = {};
+      (ops || []).forEach(function (o) {
+        ponteLegendas[o.id] = o;
+        out.legendas.push({ id: o.id, rotulo: o.rotulo, idioma: o.idioma, ativa: out.legendaLigada && ponteLegendaAtiva === o.id });
+      });
+      fim();
+    }, fim);
+  }
   function agoraParaPonte(args, cb) {
     var limite = Math.max(1, Math.min(40, parseInt(args.limite, 10) || 24));
     var canais = (liveChannels() || []).slice(0, limite);
@@ -15558,6 +15649,8 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   if (window.SaimoPonte) {
     SaimoPonte.responder("busca", buscaParaPonte);
+    SaimoPonte.responder("episodios", episodiosParaPonte);
+    SaimoPonte.responder("faixas", faixasParaPonte);
     SaimoPonte.responder("agora", agoraParaPonte);
     SaimoPonte.responder("jogos", jogosParaPonte);
     SaimoPonte.responder("minhaLista", minhaListaParaPonte);
