@@ -15751,6 +15751,34 @@ document.addEventListener("DOMContentLoaded", function () {
       playInfoItem(false);
     }
   }
+  /* Todos os canais ao vivo com a categoria: o celular mostra a lista igual à da TV, para escolher. */
+  function canaisParaPonte(args, cb) {
+    var lista = liveChannels() || [];
+    var cont = {};
+    var out = [];
+    for (var i = 0; i < lista.length && out.length < 700; i++) {
+      var c = lista[i];
+      var nome = String(c.name || c.title || "");
+      if (!nome) continue;
+      var cat = String(c.category || "Outros");
+      cont[cat] = (cont[cat] || 0) + 1;
+      out.push({ nome: nome, logo: String(c.logo || c.posterUrl || ""), categoria: cat });
+    }
+    /* Ordem das categorias como na TV; as que ela não lista vêm depois. */
+    var ordem = [];
+    (liveCategories || []).forEach(function (k) {
+      if (cont[k] && ordem.indexOf(k) === -1) ordem.push(k);
+    });
+    Object.keys(cont).forEach(function (k) {
+      if (ordem.indexOf(k) === -1) ordem.push(k);
+    });
+    cb(null, {
+      categorias: ordem.map(function (k) {
+        return { nome: k, n: cont[k] };
+      }),
+      lista: out
+    });
+  }
   function agoraParaPonte(args, cb) {
     var limite = Math.max(1, Math.min(40, parseInt(args.limite, 10) || 24));
     var canais = (liveChannels() || []).slice(0, limite);
@@ -15903,6 +15931,7 @@ document.addEventListener("DOMContentLoaded", function () {
     SaimoPonte.responder("episodios", episodiosParaPonte);
     SaimoPonte.responder("detalhe", detalheParaPonte);
     SaimoPonte.responder("descobrir", descobrirParaPonte);
+    SaimoPonte.responder("canais", canaisParaPonte);
     SaimoPonte.responder("faixas", faixasParaPonte);
     SaimoPonte.responder("agora", agoraParaPonte);
     SaimoPonte.responder("jogos", jogosParaPonte);
