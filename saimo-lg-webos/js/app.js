@@ -15930,6 +15930,39 @@ document.addEventListener("DOMContentLoaded", function () {
     var quer = ordem.ligar !== false;
     if (isFavorited(titulo) !== quer) toggleFavorite({ title: titulo });
   }
+  /* "Continue assistindo" com vários títulos: filmes e séries com ponto guardado (mais recentes primeiro). */
+  function continuarListaParaPonte() {
+    var map = getProgressMap();
+    var achados = [];
+    Object.keys(map).forEach(function (k) {
+      var p = map[k];
+      if (!progressoResumivel(p)) return;
+      var tipo = k.indexOf("f:") === 0 ? "movie" : k.indexOf("s:") === 0 ? "series" : "";
+      if (!tipo) return;
+      var titulo = k.slice(2).split("|")[0];
+      var vod = lookupVod(titulo, tipo);
+      if (!vod || !itemPassaAdulto(vod)) return;
+      capaJaPronta(vod);
+      var o = itemParaPonte(vod, tipo);
+      o.pos = Math.floor(p.currentTime || 0);
+      o.dur = Math.floor(p.duration || 0);
+      o.temporada = p.season || 0;
+      o.episodio = p.episode || 0;
+      achados.push({ o: o, ts: p.timestamp || 0 });
+    });
+    achados.sort(function (a, b) {
+      return b.ts - a.ts;
+    });
+    /* Série com vários episódios em andamento: fica só o mais recente. */
+    var vistos = {};
+    var out = [];
+    achados.forEach(function (x) {
+      if (vistos[x.o.titulo] || out.length >= 16) return;
+      vistos[x.o.titulo] = 1;
+      out.push(x.o);
+    });
+    return out;
+  }
   function minhaListaParaPonte(args, cb) {
     var ultimo = getLastWatched();
     var cont = historicoResumivel(ultimo) ? {
@@ -15938,7 +15971,7 @@ document.addEventListener("DOMContentLoaded", function () {
       dur: Math.floor(ultimo.duration || 0),
       capa: String(ultimo.logo || "")
     } : null;
-    cb(null, { continuar: cont, favoritos: getFavorites().slice(0, 60), itens: favoritosParaPonte() });
+    cb(null, { continuar: cont, continuarLista: continuarListaParaPonte(), favoritos: getFavorites().slice(0, 60), itens: favoritosParaPonte() });
   }
   if (window.SaimoPonte) {
     SaimoPonte.definirEstado(estadoPonte);
