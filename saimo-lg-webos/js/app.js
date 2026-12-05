@@ -15383,6 +15383,8 @@ document.addEventListener("DOMContentLoaded", function () {
         if (item && item.type === "series") openSeriesScreen(item);
         else if (item) openInfoPanel(item);
         else abrirBuscaExterna(ordem.titulo);
+      } else if (ordem.acao === "assistir" && ordem.titulo) {
+        assistirDaPonte(ordem);
       } else if (ordem.acao === "buscar" && ordem.texto) {
         sairDoPlayerSeAberto();
         abrirBuscaExterna(ordem.texto);
@@ -15576,6 +15578,137 @@ document.addEventListener("DOMContentLoaded", function () {
       fim();
     }, fim);
   }
+  /* ===== Detalhe do título no celular: sinopse, temporadas e episódios sem abrir nada na TV ===== */
+  var ponteDetalheItem = null;
+  function itemDaPonte(titulo, tipo) {
+    var primeiro = tipo === "movie" ? "movie" : "series";
+    var segundo = primeiro === "movie" ? "series" : "movie";
+    return lookupVod(titulo, primeiro) || lookupVod(titulo, segundo) || null;
+  }
+  function detalheParaPonte(args, cb) {
+    var titulo = String(args.titulo || "").trim();
+    if (!titulo) return cb("título vazio");
+    var tipo = args.tipo === "movie" ? "movie" : "series";
+    var respondeu = false;
+    var item = null;
+    var ficha = null;
+    function fim() {
+      if (respondeu) return;
+      respondeu = true;
+      if (!item) return cb(null, { titulo: titulo, tipo: tipo, episodios: [], audios: [], fontes: 0, sinopse: "" });
+      ponteDetalheItem = item;
+      var ehSerie = item.type === "series";
+      var eps = ehSerie ? item.episodes || [] : [];
+      var lista = [];
+      var audios = [];
+      var i, j;
+      for (i = 0; i < eps.length && lista.length < 800; i++) {
+        var ep = eps[i];
+        if (!ep) continue;
+        lista.push({
+          i: i,
+          temporada: parseInt(ep.season, 10) || 0,
+          numero: parseInt(ep.episode, 10) || 0,
+          titulo: String(ep.title || "").slice(0, 90)
+        });
+        var ss = ep.sources || [];
+        for (j = 0; j < ss.length; j++) {
+          var a = String(ss[j].audio || "DUB").toUpperCase();
+          if (audios.indexOf(a) === -1) audios.push(a);
+        }
+      }
+      if (!ehSerie) {
+        var fs = item.sources || [];
+        for (j = 0; j < fs.length; j++) {
+          var a2 = String(fs[j].audio || "").toUpperCase();
+          if (a2 && audios.indexOf(a2) === -1) audios.push(a2);
+        }
+      }
+      var f = ficha || {};
+      cb(null, {
+        titulo: String(item.title || titulo),
+        tipo: ehSerie ? "series" : "movie",
+        ano: anoDeItem(item) || parseInt(f.ano, 10) || 0,
+        capa: String(item.posterUrl || f.capa || args.capa || ""),
+        sinopse: String(f.sinopse || item.overview || item.sinopse || "").slice(0, 900),
+        generos: (f.generos || []).slice(0, 3).join(" · "),
+        nota: f.nota || 0,
+        classificacao: String(f.classificacao || ""),
+        temporadas: f.temporadas || 0,
+        audios: audios,
+        fontes: ehSerie ? 0 : (item.sources || []).length,
+        episodios: lista
+      });
+    }
+    /* Fonte de episódios/ficha vem da internet: o que já chegou em 14 s vale. */
+    setTimeout(fim, 14000);
+    var passo = Promise.resolve();
+    try {
+      passo = passo.then(function () {
+        return carregarAcervo();
+      }).then(null, function () {});
+    } catch (e) {}
+    passo.then(function () {
+      item = itemDaPonte(titulo, tipo);
+      if (!item) item = { title: titulo, type: tipo, posterUrl: String(args.capa || ""), year: "" };
+      return enrichItem(item);
+    }).then(function () {
+      if (!window.SaimoFicha) return null;
+      var ehSerie = item.type === "series";
+      return SaimoFicha.ensureIndex().then(function () {
+        var local = SaimoFicha.localDe(item.title, ehSerie);
+        if (local && local.sinopse) {
+          ficha = local;
+          return null;
+        }
+        return Promise.race([
+          SaimoFicha.de(item.title, ehSerie),
+          new Promise(function (ok) {
+            setTimeout(function () {
+              ok(null);
+            }, 5000);
+          })
+        ]).then(function (r) {
+          ficha = r || local || null;
+        });
+      });
+    }).then(fim, fim);
+  }
+  function assistirDaPonte(ordem) {
+    var alvo = fold(String(ordem.titulo));
+    var item = ponteDetalheItem && fold(String(ponteDetalheItem.title || "")) === alvo ? ponteDetalheItem : itemDaPonte(ordem.titulo, ordem.tipo);
+    if (!item) {
+      sairDoPlayerSeAberto();
+      abrirBuscaExterna(ordem.titulo);
+      return;
+    }
+    sairDoPlayerSeAberto();
+    if (item.type === "series") {
+      var eps = item.episodes || [];
+      if (!eps.length) {
+        openSeriesScreen(item);
+        return;
+      }
+      var ix = parseInt(ordem.indice, 10);
+      if (isNaN(ix) || !eps[ix]) ix = 0;
+      currentSeriesItem = item;
+      seriesSeasons = uniqueSorted(eps.map(function (e) {
+        return String(e.season);
+      }));
+      if (!seriesSeasons.length) seriesSeasons = ["1"];
+      seriesSeasonIndex = Math.max(0, seriesSeasons.indexOf(String(eps[ix].season)));
+      rebuildSeriesVersions();
+      if (ordem.audio) {
+        var vi = seriesVersions.indexOf(String(ordem.audio).toUpperCase());
+        if (vi >= 0) seriesVersionIndex = vi;
+      }
+      playSelectedEpisode(ix);
+    } else {
+      infoItem = item;
+      infoSources = [];
+      playInfoItem(false);
+    }
+  }
   function agoraParaPonte(args, cb) {
     var limite = Math.max(1, Math.min(40, parseInt(args.limite, 10) || 24));
     var canais = (liveChannels() || []).slice(0, limite);
@@ -15650,6 +15783,7 @@ document.addEventListener("DOMContentLoaded", function () {
   if (window.SaimoPonte) {
     SaimoPonte.responder("busca", buscaParaPonte);
     SaimoPonte.responder("episodios", episodiosParaPonte);
+    SaimoPonte.responder("detalhe", detalheParaPonte);
     SaimoPonte.responder("faixas", faixasParaPonte);
     SaimoPonte.responder("agora", agoraParaPonte);
     SaimoPonte.responder("jogos", jogosParaPonte);
