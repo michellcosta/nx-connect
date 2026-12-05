@@ -15825,7 +15825,9 @@ document.addEventListener("DOMContentLoaded", function () {
             return {
               casa: j.casa, fora: j.fora, liga: j.liga || "", estado: j.estado || "",
               resumo: j.resumo || "", placarCasa: j.placarCasa, placarFora: j.placarFora,
-              inicio: j.inicio || 0, canal: nomeCanalJogo(j)
+              inicio: j.inicio || 0, canal: nomeCanalJogo(j),
+              casaLogo: j.casaLogo || "", foraLogo: j.foraLogo || "", ligaLogo: j.ligaLogo || "",
+              canalLogo: String(j.canal && (j.canal.logo || j.canal.posterUrl) || "")
             };
           })
         });

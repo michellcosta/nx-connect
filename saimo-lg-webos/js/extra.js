@@ -189,6 +189,7 @@ var SaimoExtra = {
         casaLogo: _this3.escudo(casa.image),
         foraLogo: _this3.escudo(fora.image),
         liga: liga.name || "",
+        ligaLogo: _this3.escudo(liga.image || liga.logo),
         inicio: inicio,
         fim: fim,
         canal: canal,
