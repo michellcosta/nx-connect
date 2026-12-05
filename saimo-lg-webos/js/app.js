@@ -15315,7 +15315,16 @@ document.addEventListener("DOMContentLoaded", function () {
     var ordem = lerOrdemExterna();
     if (!ordem) return;
     if (ordemRepetida(ordem)) return;
+    executarOrdem(ordem);
+  }
+  /* Ordem já lida: vem do launch (acima) ou da ponte com o celular. */
+  function executarOrdem(ordem) {
+    if (!ordem || !ordem.acao) return;
     try {
+      if (ordem.acao === "ponte") {
+        if (window.SaimoPonte) SaimoPonte.conectar(String(ordem.url || ""), String(ordem.token || ""));
+        return;
+      }
       if (ordemPlayer(ordem)) return;
       if (ordem.acao === "abrirCanal" && ordem.nome) {
         var tentarCanal = function tentarCanal(vez) {
@@ -15358,6 +15367,161 @@ document.addEventListener("DOMContentLoaded", function () {
     } catch (e) {
       if (window.SaimoDiagnostico) SaimoDiagnostico.logEvento("ordem_externa_erro", (e && e.message) || "");
     }
+  }
+  /* Estado que a ponte manda ao celular (o que está tocando e onde). */
+  function estadoPonte() {
+    var e = { tela: currentScreen, versao: window.SAIMO_VERSAO || "" };
+    if (noPlayer()) {
+      var v = player.video;
+      var ch = player.currentChannel;
+      var t = {
+        titulo: ch.name || ch.title || "",
+        categoria: ch.category || "",
+        aoVivo: !!player.isLive,
+        pausado: !!(v && v.paused),
+        pos: v && v.currentTime ? Math.floor(v.currentTime) : 0,
+        dur: v && isFinite(v.duration) ? Math.floor(v.duration) : 0,
+        fonte: (player.currentSourceIndex || 0) + 1,
+        fontes: ch.sources ? ch.sources.length : 0,
+        logo: ch.logo || ""
+      };
+      if (!player.isLive && ch.category === "Serie On Demand" && currentSeriesItem) {
+        var eps = currentSeriesItem.episodes || [];
+        var ep = eps[currentPlayingEpIndex];
+        t.serie = currentSeriesItem.title || "";
+        t.episodio = ep ? ep.title || "" : "";
+        t.temporada = ep ? ep.season : null;
+        t.numero = ep ? ep.episode : null;
+        t.temProximo = currentPlayingEpIndex >= 0 && currentPlayingEpIndex < eps.length - 1;
+      }
+      e.tocando = t;
+    }
+    return e;
+  }
+  /* ===== Vitrine no celular: perguntas que o Controle-LG faz pela ponte ===== */
+  function itemParaPonte(it, tipo) {
+    return {
+      titulo: String(it.title || it.name || ""),
+      tipo: tipo,
+      ano: anoDeItem(it) || 0,
+      capa: String(it.posterUrl || it.logo || ""),
+      sinopse: String(it.overview || it.sinopse || it.plot || "").slice(0, 280),
+      categoria: String(it.category || "")
+    };
+  }
+  function rankearParaPonte(lista, campo, termo, max) {
+    return lista.map(function (it) {
+      return { it: it, n: notaBusca(it[campo] || it.title || it.name, termo) };
+    }).filter(function (x) {
+      return x.n >= 0;
+    }).sort(function (x, y) {
+      return x.n - y.n;
+    }).slice(0, max).map(function (x) {
+      return x.it;
+    });
+  }
+  function buscaParaPonte(args, cb) {
+    var q = String(args.q || "").trim();
+    if (fold(q).length < 2) return cb(null, { lista: [] });
+    var esconder = window.SaimoAdultos && SaimoAdultos.esconder();
+    function livre(l) {
+      return esconder ? SaimoAdultos.filtrar(l) : l;
+    }
+    var filmes = livre(rankearParaPonte(filmesParaBusca(), "title", q, 15));
+    var series = livre(rankearParaPonte(seriesParaBusca(), "title", q, 15));
+    var canais = livre(rankearParaPonte(canaisParaBusca(), "name", q, 10));
+    var out = [];
+    filmes.forEach(function (it) {
+      capaJaPronta(it);
+      out.push(itemParaPonte(it, "movie"));
+    });
+    series.forEach(function (it) {
+      capaJaPronta(it);
+      out.push(itemParaPonte(it, "series"));
+    });
+    canais.forEach(function (it) {
+      var o = itemParaPonte(it, "channel");
+      o.capa = String(it.logo || it.posterUrl || "");
+      out.push(o);
+    });
+    cb(null, { lista: out });
+  }
+  function agoraParaPonte(args, cb) {
+    var limite = Math.max(1, Math.min(40, parseInt(args.limite, 10) || 24));
+    var canais = (liveChannels() || []).slice(0, limite);
+    if (!window.SaimoEpg || !canais.length) return cb(null, { lista: [] });
+    var pendentes = canais.length;
+    var out = new Array(canais.length);
+    var fim = false;
+    function concluir() {
+      if (fim) return;
+      fim = true;
+      cb(null, { lista: out.filter(Boolean) });
+    }
+    /* O que já chegou em 6 s vale: guia lento não trava a vitrine. */
+    setTimeout(concluir, 6000);
+    canais.forEach(function (c, i) {
+      var linha = { canal: String(c.name || c.title || ""), logo: String(c.logo || c.posterUrl || ""), categoria: String(c.category || ""), agora: "", proximo: "", progresso: 0 };
+      var pronto = function pronto() {
+        out[i] = linha;
+        pendentes -= 1;
+        if (pendentes <= 0) concluir();
+      };
+      try {
+        SaimoEpg.programas(c).then(function (lista) {
+          var nn = SaimoEpg.nowNext(lista);
+          if (nn) {
+            linha.agora = nn.current ? String(nn.current.title || "") : "";
+            linha.proximo = nn.next ? String(nn.next.title || "") : "";
+            linha.progresso = nn.progress || 0;
+          }
+          pronto();
+        }, pronto);
+      } catch (e) {
+        pronto();
+      }
+    });
+  }
+  function jogosParaPonte(args, cb) {
+    if (!window.SaimoJogosEspn) return cb(null, { lista: [] });
+    SaimoJogosEspn.carregar().then(function (jogos) {
+      var lista = jogos || [];
+      var seguir = function seguir() {
+        cb(null, {
+          lista: lista.slice(0, 80).map(function (j) {
+            return {
+              casa: j.casa, fora: j.fora, liga: j.liga || "", estado: j.estado || "",
+              resumo: j.resumo || "", placarCasa: j.placarCasa, placarFora: j.placarFora,
+              inicio: j.inicio || 0, canal: nomeCanalJogo(j)
+            };
+          })
+        });
+      };
+      if (SaimoJogosEspn.enriquecerLista) SaimoJogosEspn.enriquecerLista(lista).then(seguir, seguir);
+      else seguir();
+    }, function (e) {
+      cb((e && e.message) || "jogos indisponíveis");
+    });
+  }
+  function minhaListaParaPonte(args, cb) {
+    var ultimo = getLastWatched();
+    var cont = historicoResumivel(ultimo) ? {
+      titulo: String(ultimo.name || ""),
+      pos: Math.floor(ultimo.currentTime || 0),
+      dur: Math.floor(ultimo.duration || 0),
+      capa: String(ultimo.logo || "")
+    } : null;
+    cb(null, { continuar: cont, favoritos: getFavorites().slice(0, 60) });
+  }
+  if (window.SaimoPonte) {
+    SaimoPonte.definirEstado(estadoPonte);
+    SaimoPonte.definirExecutor(executarOrdem);
+  }
+  if (window.SaimoPonte) {
+    SaimoPonte.responder("busca", buscaParaPonte);
+    SaimoPonte.responder("agora", agoraParaPonte);
+    SaimoPonte.responder("jogos", jogosParaPonte);
+    SaimoPonte.responder("minhaLista", minhaListaParaPonte);
   }
   document.addEventListener("webOSRelaunch", function () {
     executarOrdemExterna();
