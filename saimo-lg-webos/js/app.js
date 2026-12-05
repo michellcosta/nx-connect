@@ -15420,6 +15420,43 @@ document.addEventListener("DOMContentLoaded", function () {
       return x.it;
     });
   }
+  /* O catálogo inteiro (fichas, ~51 mil títulos) — o mesmo que a busca global da TV
+     enxerga. Só as fileiras da home não bastam: "casa" não achava nenhum filme. */
+  var fichaPonteCache = null;
+  function fichaParaPonte(cb) {
+    if (fichaPonteCache) return cb(fichaPonteCache);
+    var seguiu = false;
+    function seguir() {
+      if (seguiu) return;
+      seguiu = true;
+      var lista = window.SaimoFicha && SaimoFicha.lista || {};
+      var f = [];
+      var s = [];
+      var lf = lista.f || [];
+      var ls = lista.s || [];
+      var i, rec;
+      for (i = 0; i < lf.length; i++) {
+        rec = lf[i];
+        if (rec && rec.titulo) f.push({ title: rec.titulo, type: "movie", year: rec.ano ? String(rec.ano) : "", posterUrl: rec.capa || "", ficha: 1 });
+      }
+      for (i = 0; i < ls.length; i++) {
+        rec = ls[i];
+        if (rec && rec.titulo) s.push({ title: rec.titulo, type: "series", year: rec.ano ? String(rec.ano) : "", posterUrl: rec.capa || "", ficha: 1 });
+      }
+      if (f.length || s.length) fichaPonteCache = { f: f, s: s };
+      cb({ f: f, s: s });
+    }
+    if (window.SaimoFicha && SaimoFicha.ensureIndex) {
+      try {
+        SaimoFicha.ensureIndex().then(seguir, seguir);
+      } catch (e) {
+        seguir();
+      }
+      setTimeout(seguir, 8000);
+    } else {
+      seguir();
+    }
+  }
   function buscaParaPonte(args, cb) {
     var q = String(args.q || "").trim();
     if (fold(q).length < 2) return cb(null, { lista: [] });
@@ -15427,24 +15464,26 @@ document.addEventListener("DOMContentLoaded", function () {
     function livre(l) {
       return esconder ? SaimoAdultos.filtrar(l) : l;
     }
-    var filmes = livre(rankearParaPonte(filmesParaBusca(), "title", q, 15));
-    var series = livre(rankearParaPonte(seriesParaBusca(), "title", q, 15));
-    var canais = livre(rankearParaPonte(canaisParaBusca(), "name", q, 10));
-    var out = [];
-    filmes.forEach(function (it) {
-      capaJaPronta(it);
-      out.push(itemParaPonte(it, "movie"));
+    fichaParaPonte(function (ficha) {
+      var filmes = livre(rankearParaPonte(mesclarListasBusca([filmesParaBusca(), ficha.f]), "title", q, 15));
+      var series = livre(rankearParaPonte(mesclarListasBusca([seriesParaBusca(), ficha.s]), "title", q, 15));
+      var canais = livre(rankearParaPonte(canaisParaBusca(), "name", q, 10));
+      var out = [];
+      filmes.forEach(function (it) {
+        capaJaPronta(it);
+        out.push(itemParaPonte(it, "movie"));
+      });
+      series.forEach(function (it) {
+        capaJaPronta(it);
+        out.push(itemParaPonte(it, "series"));
+      });
+      canais.forEach(function (it) {
+        var o = itemParaPonte(it, "channel");
+        o.capa = String(it.logo || it.posterUrl || "");
+        out.push(o);
+      });
+      cb(null, { lista: out });
     });
-    series.forEach(function (it) {
-      capaJaPronta(it);
-      out.push(itemParaPonte(it, "series"));
-    });
-    canais.forEach(function (it) {
-      var o = itemParaPonte(it, "channel");
-      o.capa = String(it.logo || it.posterUrl || "");
-      out.push(o);
-    });
-    cb(null, { lista: out });
   }
   function agoraParaPonte(args, cb) {
     var limite = Math.max(1, Math.min(40, parseInt(args.limite, 10) || 24));
