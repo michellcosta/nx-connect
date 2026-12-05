@@ -15839,6 +15839,89 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     });
   }
+  /* EPG em lotes para a aba Ao vivo do celular: agora e a seguir só dos canais que aparecem na tela. */
+  function canalDaPonte(nome) {
+    return canalPorNome(nome) || canalExternoPorNome(nome);
+  }
+  function epgParaPonte(args, cb) {
+    var nomes = (args && args.nomes || []).slice(0, 30);
+    if (!window.SaimoEpg || !nomes.length) return cb(null, { lista: [] });
+    var pendentes = nomes.length;
+    var out = new Array(nomes.length);
+    var fim = false;
+    function concluir() {
+      if (fim) return;
+      fim = true;
+      cb(null, { lista: out.filter(Boolean) });
+    }
+    setTimeout(concluir, 6000);
+    nomes.forEach(function (nome, i) {
+      var pronto = function pronto() {
+        pendentes -= 1;
+        if (pendentes <= 0) concluir();
+      };
+      var c = canalDaPonte(String(nome));
+      if (!c) return pronto();
+      try {
+        SaimoEpg.programas(c).then(function (lista) {
+          var nn = SaimoEpg.nowNext(lista);
+          if (nn && (nn.current || nn.next)) {
+            out[i] = {
+              canal: String(nome),
+              agora: nn.current ? { t: String(nn.current.title || ""), ini: nn.current.start, fim: nn.current.stop } : null,
+              seguinte: nn.next ? { t: String(nn.next.title || ""), ini: nn.next.start, fim: nn.next.stop } : null
+            };
+          }
+          pronto();
+        }, pronto);
+      } catch (e) {
+        pronto();
+      }
+    });
+  }
+  /* Guia de um canal: o que passa agora e nas próximas horas. */
+  function guiaParaPonte(args, cb) {
+    var c = args && args.nome ? canalDaPonte(String(args.nome)) : null;
+    if (!c || !window.SaimoEpg) return cb(null, { lista: [] });
+    SaimoEpg.programas(c).then(function (lista) {
+      var agora = Date.now();
+      var teto = agora + 20 * 3600000;
+      var out = [];
+      (lista || []).forEach(function (p) {
+        if (p.stop > agora && p.start < teto && out.length < 14) {
+          out.push({ t: String(p.title || ""), ini: p.start, fim: p.stop, d: String(p.desc || p.description || "").slice(0, 160) });
+        }
+      });
+      cb(null, { lista: out });
+    }, function () {
+      cb(null, { lista: [] });
+    });
+  }
+  /* Procura um programa na grade dos canais cujo guia já está carregado (ex.: "jornal nacional"). */
+  function programaParaPonte(args, cb) {
+    var termo = String(args && args.q || "").trim();
+    if (termo.length < 3 || !window.SaimoEpg || !SaimoEpg.listaLocal) return cb(null, { lista: [] });
+    var agora = Date.now();
+    var teto = agora + 24 * 3600000;
+    var out = [];
+    var canais = liveChannels() || [];
+    for (var i = 0; i < canais.length && out.length < 40; i++) {
+      var c = canais[i];
+      var nome = String(c.name || c.title || "");
+      var lista = SaimoEpg.listaLocal(nome) || [];
+      for (var j = 0; j < lista.length; j++) {
+        var p = lista[j];
+        if (p.stop > agora && p.start < teto && notaBusca(p.title, termo) >= 0) {
+          out.push({ canal: nome, logo: String(c.logo || c.posterUrl || ""), categoria: String(c.category || ""), t: String(p.title || ""), ini: p.start, fim: p.stop });
+          break;
+        }
+      }
+    }
+    out.sort(function (x, y) {
+      return x.ini - y.ini;
+    });
+    cb(null, { lista: out });
+  }
   function jogosParaPonte(args, cb) {
     /* Mesma agenda da tela Eventos da TV: traz canal e vários dias; a ESPN só enfeita (placar, escudos). */
     var mapear = function mapear(lista) {
@@ -16064,6 +16147,9 @@ document.addEventListener("DOMContentLoaded", function () {
     SaimoPonte.responder("canais", canaisParaPonte);
     SaimoPonte.responder("faixas", faixasParaPonte);
     SaimoPonte.responder("agora", agoraParaPonte);
+    SaimoPonte.responder("epg", epgParaPonte);
+    SaimoPonte.responder("guia", guiaParaPonte);
+    SaimoPonte.responder("programa", programaParaPonte);
     SaimoPonte.responder("jogos", jogosParaPonte);
     SaimoPonte.responder("minhaLista", minhaListaParaPonte);
   }
