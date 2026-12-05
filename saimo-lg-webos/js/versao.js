@@ -1,2 +1,2 @@
-window.SAIMO_VERSAO = "2.1.9";
+window.SAIMO_VERSAO = "2.1.10";
 window._saimoT0 = Date.now();

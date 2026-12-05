@@ -15280,6 +15280,10 @@ document.addEventListener("DOMContentLoaded", function () {
     else if (ao === "pausar") {
       if (player.isLive) avisoOrdem("Ao vivo não pausa");
       else if (video && !video.paused) player.togglePlayPause();
+    } else if (ao === "pularAbertura") {
+      /* Só pula o trecho marcado; sem marca ativa não chuta +85 s como a tecla verde faria. */
+      if (player.lastSkipTipo) player.skipIntro();
+      else avisoOrdem("Nada para pular agora");
     } else if (ao === "tocar") {
       if (video && video.paused) player.togglePlayPause();
     } else if (ao === "pular") {
@@ -15426,6 +15430,8 @@ document.addEventListener("DOMContentLoaded", function () {
         t.numero = ep ? ep.episode : null;
         t.temProximo = currentPlayingEpIndex >= 0 && currentPlayingEpIndex < eps.length - 1;
       }
+      /* Trecho que dá para pular agora (abertura, recapitulação…): o celular mostra o botão só nesse intervalo. */
+      if (!player.isLive && player.lastSkipTipo) t.pular = "Pular " + player.rotuloSkip(player.lastSkipTipo);
       e.tocando = t;
     }
     return e;
