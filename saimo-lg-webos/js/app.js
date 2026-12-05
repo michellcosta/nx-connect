@@ -15878,27 +15878,78 @@ document.addEventListener("DOMContentLoaded", function () {
       else seguir();
     }, viaEspn);
   }
-  /* Favoritos com capa e tipo: antes só havia o nome, e o celular chutava "série". */
+  /* Seção do favorito, igual à da TV: filmes, séries, animes, doramas, novelas, kids (ou canais). */
+  function secaoDoFavorito(nome, it) {
+    var alvo = fold(nome);
+    var cols = ["kids", "novelas", "doramas", "animes"];
+    var i;
+    if (it && it.type === "movie") return "filmes";
+    for (i = 0; i < cols.length; i++) {
+      var lista = colecaoCache[cols[i]] || [];
+      for (var j = 0; j < lista.length; j++) {
+        if (fold(lista[j].title || lista[j].name || "") === alvo) return cols[i];
+      }
+    }
+    if (it && itemPareceAnime(it)) return "animes";
+    if (it && it.colecao && cols.indexOf(it.colecao) >= 0) return it.colecao;
+    return "series";
+  }
+  /* Favoritos com capa, tipo e seção: antes só havia o nome, e o celular chutava "série". */
   function favoritosParaPonte() {
     var out = [];
     getFavorites().slice(0, 80).forEach(function (nome) {
       var it = lookupVod(nome, "series") || lookupVod(nome, "movie");
       if (it) {
         capaJaPronta(it);
-        out.push(itemParaPonte(it, it.type === "series" ? "series" : "movie"));
+        var oi = itemParaPonte(it, it.type === "series" ? "series" : "movie");
+        oi.secao = secaoDoFavorito(nome, it);
+        out.push(oi);
         return;
       }
       var c = canalExternoPorNome(nome);
       if (c) {
         var o = itemParaPonte(c, "channel");
         o.capa = String(c.logo || c.posterUrl || "");
+        o.secao = "canais";
         out.push(o);
         return;
       }
       /* Nome que o acervo não tem mais: ainda aparece (dá para abrir a busca pelo nome). */
-      out.push({ titulo: String(nome), tipo: "series", ano: 0, capa: "", sinopse: "", categoria: "" });
+      out.push({ titulo: String(nome), tipo: "series", ano: 0, capa: "", sinopse: "", categoria: "", secao: secaoDoFavorito(nome, null) });
     });
     return out;
+  }
+  /* Capas que o acervo ainda não tinha prontas: busca no TMDB (como a TV faz) e responde com o que chegou em até 4 s. */
+  function completarCapasPonte(lista, fim) {
+    var faltam = lista.filter(function (o) {
+      return o && !o.capa && o.tipo !== "channel" && o.titulo;
+    });
+    if (!faltam.length || !window.SaimoFicha || !SaimoFicha.posterDe) return fim();
+    var restantes = faltam.length;
+    var feito = false;
+    function terminar() {
+      if (feito) return;
+      feito = true;
+      fim();
+    }
+    var timer = setTimeout(terminar, 4000);
+    faltam.forEach(function (o) {
+      var ok = function ok(url) {
+        if (url) o.capa = String(url);
+        restantes--;
+        if (restantes <= 0) {
+          clearTimeout(timer);
+          terminar();
+        }
+      };
+      try {
+        SaimoFicha.posterDe(o.titulo, o.tipo !== "movie").then(ok, function () {
+          ok("");
+        });
+      } catch (e) {
+        ok("");
+      }
+    });
   }
   function continuarParaPonte() {
     var ultimo = getLastWatched();
@@ -15995,7 +16046,11 @@ document.addEventListener("DOMContentLoaded", function () {
       dur: Math.floor(ultimo.duration || 0),
       capa: String(ultimo.logo || "")
     } : null;
-    cb(null, { continuar: cont, continuarLista: continuarListaParaPonte(), favoritos: getFavorites().slice(0, 60), itens: favoritosParaPonte() });
+    var contLista = continuarListaParaPonte();
+    var favs = favoritosParaPonte();
+    completarCapasPonte(favs.concat(contLista), function () {
+      cb(null, { continuar: cont, continuarLista: contLista, favoritos: getFavorites().slice(0, 60), itens: favs });
+    });
   }
   if (window.SaimoPonte) {
     SaimoPonte.definirEstado(estadoPonte);
