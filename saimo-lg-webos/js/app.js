@@ -16082,6 +16082,46 @@ document.addEventListener("DOMContentLoaded", function () {
       fim([]);
     }
   }
+  /* Fileiras de uma categoria do On Demand (filmes, series, animes, doramas, novelas, kids): as mesmas da TV. */
+  function secaoParaPonte(args, cb) {
+    var kind = String((args && args.kind) || "");
+    if (["filmes", "series", "animes", "doramas", "novelas", "kids"].indexOf(kind) < 0) return cb(null, { filas: [] });
+    var respondeu = false;
+    function fim(rows) {
+      if (respondeu) return;
+      respondeu = true;
+      var esconder = window.SaimoAdultos && SaimoAdultos.esconder();
+      var filas = [];
+      (rows || []).forEach(function (f) {
+        if (filas.length >= 12 || !f || f.wide) return;
+        var itens = [];
+        (f.items || []).forEach(function (it) {
+          if (!it || it.type === "acao" || !(it.title || it.name) || itens.length >= 18) return;
+          capaJaPronta(it);
+          itens.push(it);
+        });
+        if (esconder) itens = SaimoAdultos.filtrar(itens);
+        if (itens.length < 3) return;
+        filas.push({
+          titulo: String(f.title || ""),
+          itens: itens.map(function (it) {
+            return itemParaPonte(it, it.type === "series" || it.marca === "s" ? "series" : "movie");
+          })
+        });
+      });
+      cb(null, { filas: filas });
+    }
+    setTimeout(function () {
+      fim([]);
+    }, 15000);
+    try {
+      montarBrowse(kind).then(fim, function () {
+        fim([]);
+      });
+    } catch (e) {
+      fim([]);
+    }
+  }
   function marcarFavoritoDaPonte(ordem) {
     var titulo = String(ordem.titulo || "").trim();
     if (!titulo) return;
@@ -16144,6 +16184,7 @@ document.addEventListener("DOMContentLoaded", function () {
     SaimoPonte.responder("episodios", episodiosParaPonte);
     SaimoPonte.responder("detalhe", detalheParaPonte);
     SaimoPonte.responder("descobrir", descobrirParaPonte);
+    SaimoPonte.responder("secao", secaoParaPonte);
     SaimoPonte.responder("canais", canaisParaPonte);
     SaimoPonte.responder("faixas", faixasParaPonte);
     SaimoPonte.responder("agora", agoraParaPonte);
