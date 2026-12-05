@@ -15816,27 +15816,43 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
   function jogosParaPonte(args, cb) {
-    if (!window.SaimoJogosEspn) return cb(null, { lista: [] });
-    SaimoJogosEspn.carregar().then(function (jogos) {
-      var lista = jogos || [];
-      var seguir = function seguir() {
-        cb(null, {
-          lista: lista.slice(0, 80).map(function (j) {
-            return {
-              casa: j.casa, fora: j.fora, liga: j.liga || "", estado: j.estado || "",
-              resumo: j.resumo || "", placarCasa: j.placarCasa, placarFora: j.placarFora,
-              inicio: j.inicio || 0, fim: j.fim || 0, canal: nomeCanalJogo(j),
-              casaLogo: j.casaLogo || "", foraLogo: j.foraLogo || "", ligaLogo: j.ligaLogo || "",
-              canalLogo: String(j.canal && (j.canal.logo || j.canal.posterUrl) || "")
-            };
-          })
-        });
-      };
-      if (SaimoJogosEspn.enriquecerLista) SaimoJogosEspn.enriquecerLista(lista).then(seguir, seguir);
+    /* Mesma agenda da tela Eventos da TV: traz canal e vários dias; a ESPN só enfeita (placar, escudos). */
+    var mapear = function mapear(lista) {
+      cb(null, {
+        lista: lista.slice(0, 120).map(function (j) {
+          return {
+            casa: j.casa, fora: j.fora, liga: j.liga || "", estado: j.estado || "",
+            resumo: j.resumo || j.tempo || "", placarCasa: j.placarCasa, placarFora: j.placarFora,
+            placar: j.placar || "",
+            inicio: j.inicio || 0, fim: j.fim || 0, canal: nomeCanalJogo(j),
+            casaLogo: j.casaLogo || "", foraLogo: j.foraLogo || "", ligaLogo: j.ligaLogo || "",
+            canalLogo: String(j.canal && (j.canal.logo || j.canal.posterUrl) || "")
+          };
+        })
+      });
+    };
+    var viaEspn = function viaEspn() {
+      if (!window.SaimoJogosEspn) return cb(null, { lista: [] });
+      SaimoJogosEspn.carregar().then(function (jogos) {
+        var lista = jogos || [];
+        if (SaimoJogosEspn.enriquecerLista) SaimoJogosEspn.enriquecerLista(lista).then(function () { mapear(lista); }, function () { mapear(lista); });
+        else mapear(lista);
+      }, function (e) {
+        cb((e && e.message) || "jogos indisponíveis");
+      });
+    };
+    if (!window.SaimoExtra || !SaimoExtra.jogos) return viaEspn();
+    SaimoExtra.jogos(liveChannels()).then(function (jogos) {
+      var lista = (jogos || []).filter(function (j) {
+        var cat = j.canal && j.canal.category;
+        return cat !== "Adulto" && cat !== "ADULTOS";
+      });
+      if (!lista.length) return viaEspn();
+      var seguir = function seguir() { mapear(lista); };
+      var hoje = SaimoExtra.jogosDeHoje ? SaimoExtra.jogosDeHoje(lista) : lista;
+      if (window.SaimoJogosEspn && SaimoJogosEspn.enriquecerLista) SaimoJogosEspn.enriquecerLista(hoje).then(seguir, seguir);
       else seguir();
-    }, function (e) {
-      cb((e && e.message) || "jogos indisponíveis");
-    });
+    }, viaEspn);
   }
   /* Favoritos com capa e tipo: antes só havia o nome, e o celular chutava "série". */
   function favoritosParaPonte() {
