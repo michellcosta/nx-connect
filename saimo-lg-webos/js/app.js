@@ -15232,10 +15232,91 @@ document.addEventListener("DOMContentLoaded", function () {
       if (window.SaimoDiagnostico) SaimoDiagnostico.logEvento("busca_externa_erro", (e && e.message) || String(e));
     }
   }
+  /* Evita rodar a mesma ordem duas vezes: no relançamento chegam webOSRelaunch
+     e relaunch juntos, e ordens como pausar/próximo canal não são idempotentes.
+     O controle manda "id" único por ordem; sem id, vale a mesma ordem em 3 s. */
+  var ordemVista = { chave: "", em: 0 };
+  function ordemRepetida(ordem) {
+    var chave = ordem.id != null ? "id:" + ordem.id : "raw:" + JSON.stringify(ordem);
+    var agora = Date.now();
+    var repetiu = chave === ordemVista.chave && (ordem.id != null || agora - ordemVista.em < 3000);
+    ordemVista = { chave: chave, em: agora };
+    return repetiu;
+  }
+  function noPlayer() {
+    return currentScreen === "player" && player && player.currentChannel;
+  }
+  function avisoOrdem(txt) {
+    try {
+      if (noPlayer()) {
+        player.showStatus(txt);
+        player.showOSD(2500);
+      }
+    } catch (e) {}
+  }
+  /* Ordens de navegação saem do player antes (senão a tela fica por baixo). */
+  function sairDoPlayerSeAberto() {
+    if (currentScreen === "player") exitPlayer();
+  }
+  function abrirSecaoExterna(sec) {
+    sairDoPlayerSeAberto();
+    if (sec === "home") returnToHome();
+    else if (sec === "buscar") openSearch();
+    else if (sec === "tabela") openTabela("home");
+    else if (sec === "jogos" || sec === "eventos") openJogosHoje();
+    else if (sec === "radios") openRadios();
+    else if (sec === "guia") openGuide();
+    else if (sec === "ondemand" || sec === "favoritos" || sec === "filmes" || sec === "series") openBrowse(sec);
+    else if (sec === "aovivo") enterSection(sec);
+  }
+  function ordemPlayer(ordem) {
+    var video = player && player.video;
+    var ao = ordem.acao;
+    if (!noPlayer()) {
+      /* Ordens de player sem player aberto: só "continuar" faz sentido. */
+      return false;
+    }
+    if (ao === "playPausa") player.togglePlayPause();
+    else if (ao === "pausar") {
+      if (player.isLive) avisoOrdem("Ao vivo não pausa");
+      else if (video && !video.paused) player.togglePlayPause();
+    } else if (ao === "tocar") {
+      if (video && video.paused) player.togglePlayPause();
+    } else if (ao === "pular") {
+      var seg = parseInt(ordem.segundos, 10);
+      if (!seg) return true;
+      seg = Math.max(-600, Math.min(600, seg));
+      if (player.isLive) avisoOrdem("Ao vivo não avança");
+      else player.seek(seg);
+    } else if (ao === "irPara") {
+      var pct = parseFloat(ordem.pct);
+      if (!(pct >= 0 && pct <= 100)) return true;
+      if (player.isLive || !video || !(video.duration > 0)) avisoOrdem("Indisponível neste vídeo");
+      else {
+        video.currentTime = Math.max(0, Math.min(video.duration * pct / 100, video.duration - 2));
+        avisoOrdem("Pulou para " + Math.round(pct) + "%");
+      }
+    } else if (ao === "proximoEpisodio") {
+      if (!playNextEpisode(false)) avisoOrdem("Não há próximo episódio");
+    } else if (ao === "episodioAnterior") {
+      playEpisodioAnterior();
+    } else if (ao === "canalProximo" || ao === "canalAnterior") {
+      if (!trocarCanalAoVivo(ao === "canalProximo" ? 1 : -1)) avisoOrdem("Sem outro canal na lista");
+    } else if (ao === "proximaFonte") {
+      player.nextSource();
+      avisoOrdem("Trocando de fonte…");
+    } else if (ao === "favoritar") {
+      var alvo = currentSeriesItem && !player.isLive ? currentSeriesItem : player.currentChannel;
+      toggleFavorite(alvo);
+    } else return false;
+    return true;
+  }
   function executarOrdemExterna() {
     var ordem = lerOrdemExterna();
     if (!ordem) return;
+    if (ordemRepetida(ordem)) return;
     try {
+      if (ordemPlayer(ordem)) return;
       if (ordem.acao === "abrirCanal" && ordem.nome) {
         var tentarCanal = function tentarCanal(vez) {
           var c = canalExternoPorNome(ordem.nome);
@@ -15254,12 +15335,25 @@ document.addEventListener("DOMContentLoaded", function () {
         };
         tentarCanal(0);
       } else if (ordem.acao === "abrirTitulo" && ordem.titulo) {
-        var item = lookupVod(ordem.titulo, "series") || lookupVod(ordem.titulo, "movie");
+        /* O controle diz se é filme ou série: tenta o tipo certo primeiro
+           (antes tentava sempre série e abria a errada em nomes iguais). */
+        var primeiro = ordem.tipo === "movie" ? "movie" : "series";
+        var segundo = primeiro === "movie" ? "series" : "movie";
+        var item = lookupVod(ordem.titulo, primeiro) || lookupVod(ordem.titulo, segundo);
+        sairDoPlayerSeAberto();
         if (item && item.type === "series") openSeriesScreen(item);
         else if (item) openInfoPanel(item);
         else abrirBuscaExterna(ordem.titulo);
       } else if (ordem.acao === "buscar" && ordem.texto) {
+        sairDoPlayerSeAberto();
         abrirBuscaExterna(ordem.texto);
+      } else if (ordem.acao === "abrirSecao" && ordem.secao) {
+        abrirSecaoExterna(String(ordem.secao));
+      } else if (ordem.acao === "continuar") {
+        var ultimo = getLastWatched();
+        if (historicoResumivel(ultimo) && btnResumePlay) btnResumePlay.click();
+        else if (noPlayer()) avisoOrdem("Nada para continuar");
+        else if (player && player.showStatus) player.showStatus("Nada para continuar");
       }
     } catch (e) {
       if (window.SaimoDiagnostico) SaimoDiagnostico.logEvento("ordem_externa_erro", (e && e.message) || "");
@@ -15283,9 +15377,6 @@ document.addEventListener("DOMContentLoaded", function () {
   /* Sem modo básico: todas as TVs rodam no mesmo modo (capas w342 e limites
      das modernas). O aviso de "TV antiga" saiu junto. */
   if (window.SaimoAbertura) SaimoAbertura.quandoTerminar(iniciarApp);else iniciarApp();
-  setTimeout(function () {
-    executarOrdemExterna();
-  }, 2500);
 });
 
 /* Ajusta a escala do app quando a janela for mais estreita que o design de TV (1920).
