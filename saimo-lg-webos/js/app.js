@@ -36,7 +36,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function ehColecao(kind) {
       return kind === "animes" || kind === "doramas" || kind === "novelas" || kind === "kids";
     }
-    var HUB_SECOES = ["filmes", "series", "animes", "doramas", "novelas", "kids", "novelinhas"];
+    var HUB_SECOES = ["filmes", "series", "animes", "doramas", "novelas", "kids"];
     var playerContainer = document.getElementById("player-container");
     var modalOverlay = document.getElementById("modal-overlay");
     var searchModal = document.getElementById("search-modal");
@@ -6403,10 +6403,6 @@ document.addEventListener("DOMContentLoaded", function () {
         secao: "kids",
         nome: "Kids",
         i: 5
-      }, {
-        secao: "novelinhas",
-        nome: "Novelinhas",
-        i: 6
       }];
       var grade = browseHub.querySelector(".od-hub-grid");
       if (!grade) {
@@ -7152,11 +7148,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 garantirColecao("kids").then(function () {
                   quandoOcioso(refreshHub);
                 }).catch(function () {});
-                if (window.SaimoNovelinhas && SaimoNovelinhas.precarregar) {
-                  SaimoNovelinhas.precarregar().then(function () {
-                    quandoOcioso(refreshHub);
-                  }).catch(function () {});
-                }
                 if (window.SaimoAPI && SaimoAPI.loadVodDestaques) {
                   SaimoAPI.loadVodDestaques().then(function () {
                     quandoOcioso(refreshHub);
@@ -16118,34 +16109,44 @@ document.addEventListener("DOMContentLoaded", function () {
       return Promise.resolve(p).catch(function () {});
     };
     try {
-      if (kind === "filmes" || kind === "series") {
-        /* Filmes e series na TV sao uma prateleira (Lancamentos, Em alta, um item por genero), nao fileiras. */
-        var preparo = [semFalha(carregarAcervo()), semFalha(ensureVodCategories())];
-        if (window.SaimoFicha && SaimoFicha.ensureIndex) preparo.push(semFalha(SaimoFicha.ensureIndex()));
+      /* Todas as categorias na TV sao uma prateleira (Lancamentos, Em alta, um item por genero), nao fileiras. */
+      var preparo = [semFalha(carregarAcervo())];
+      var colecao = ehColecao(kind);
+      if (window.SaimoFicha && SaimoFicha.ensureIndex) preparo.push(semFalha(SaimoFicha.ensureIndex()));
+      if (colecao) {
+        if (kind === "animes" || kind === "doramas") {
+          preparo.push(semFalha(carregarIndiceSeriesPlay().then(function () {
+            colecaoOk.animes = false;
+            colecaoOk.doramas = false;
+            return Promise.all([garantirColecao("animes").catch(function () {}), garantirColecao("doramas").catch(function () {})]);
+          })));
+        } else {
+          preparo.push(semFalha(garantirColecao(kind)));
+        }
+      } else {
+        preparo.push(semFalha(ensureVodCategories()));
         if (window.SaimoAPI && SaimoAPI.loadVodDestaques) preparo.push(semFalha(SaimoAPI.loadVodDestaques()));
         if (kind === "series") preparo.push(semFalha(carregarIndiceSeriesPlay()));
-        Promise.all(preparo).then(function () {
-          var lado = montarPrateleira(kind);
-          var rows = [];
-          lado.forEach(function (ent) {
-            if (!ent || ent.tipo !== "lista" || ent.id === "fav" || ent.id === "cont") return;
-            var items = ent.items;
-            if ((!items || !items.length) && ent.recs && window.SaimoFicha && SaimoFicha.cardDeRec) {
-              items = ent.recs.slice(0, 24).map(function (r) {
-                return cardDoAcervo(SaimoFicha.cardDeRec(r, !!ent.isSeries), !!ent.isSeries);
-              });
-            }
-            if (items && items.length) rows.push({ title: ent.nome, items: items.slice(0, 24) });
-          });
-          fim(rows);
-        }, function () {
-          fim([]);
-        });
-      } else {
-        montarBrowse(kind).then(fim, function () {
-          fim([]);
-        });
       }
+      Promise.all(preparo).then(function () {
+        return colecao ? semFalha(ensureColecaoCategories(kind)) : null;
+      }).then(function () {
+        var lado = montarPrateleira(kind);
+        var rows = [];
+        lado.forEach(function (ent) {
+          if (!ent || ent.tipo !== "lista" || ent.id === "fav" || ent.id === "cont") return;
+          var items = ent.items;
+          if ((!items || !items.length) && ent.recs && window.SaimoFicha && SaimoFicha.cardDeRec) {
+            items = ent.recs.slice(0, 24).map(function (rc) {
+              return cardDoAcervo(SaimoFicha.cardDeRec(rc, !!ent.isSeries), !!ent.isSeries);
+            });
+          }
+          if (items && items.length) rows.push({ title: ent.nome, items: items.slice(0, 24) });
+        });
+        fim(rows);
+      }, function () {
+        fim([]);
+      });
     } catch (e) {
       fim([]);
     }
