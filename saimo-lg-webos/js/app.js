@@ -15209,15 +15209,30 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
   function canalExternoPorNome(nome) {
-    var alvo = fold(nome);
+    var alvo = buscaChave(nome);
     var lista = liveChannels();
-    var i, c, t;
+    var i, c, t, melhor = null, melhorNota = 1e9, nota, resto;
+    if (!alvo) return null;
     for (i = 0; i < lista.length; i++) {
       c = lista[i];
-      t = fold(c.name || c.title || "");
-      if (t === alvo || t.indexOf(alvo) === 0 || alvo.indexOf(t) === 0) return c;
+      t = buscaChave(c.name || c.title || "");
+      if (!t) continue;
+      if (t === alvo || t.replace(/ /g, "") === alvo.replace(/ /g, "")) return c;
+      nota = -1;
+      /* "espn 3" abre "espn 3 hd", nunca "espn" (nem "espn 2"): o resto tem de ser sufixo de qualidade, não número. */
+      if (t.indexOf(alvo + " ") === 0) {
+        resto = t.slice(alvo.length + 1);
+        if (!/^\d/.test(resto)) nota = t.length - alvo.length;
+      } else if (alvo.indexOf(t + " ") === 0) {
+        resto = alvo.slice(t.length + 1);
+        if (!/^\d/.test(resto)) nota = 100 + alvo.length - t.length;
+      }
+      if (nota >= 0 && nota < melhorNota) {
+        melhorNota = nota;
+        melhor = c;
+      }
     }
-    return null;
+    return melhor;
   }
   function abrirBuscaExterna(texto) {
     try {
@@ -15733,6 +15748,15 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       var ix = parseInt(ordem.indice, 10);
       if (isNaN(ix) || !eps[ix]) ix = 0;
+      /* Continuar assistindo: o celular diz temporada e episódio onde parou. */
+      if (ordem.temporada && ordem.episodio) {
+        for (var ei = 0; ei < eps.length; ei++) {
+          if (String(eps[ei].season) === String(ordem.temporada) && String(eps[ei].episode) === String(ordem.episodio)) {
+            ix = ei;
+            break;
+          }
+        }
+      }
       currentSeriesItem = item;
       seriesSeasons = uniqueSorted(eps.map(function (e) {
         return String(e.season);
@@ -15748,7 +15772,7 @@ document.addEventListener("DOMContentLoaded", function () {
     } else {
       infoItem = item;
       infoSources = [];
-      playInfoItem(false);
+      playInfoItem(!!ordem.retomar);
     }
   }
   /* Todos os canais ao vivo com a categoria: o celular mostra a lista igual à da TV, para escolher. */
