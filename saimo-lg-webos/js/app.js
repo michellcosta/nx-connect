@@ -15282,8 +15282,12 @@ document.addEventListener("DOMContentLoaded", function () {
       else if (video && !video.paused) player.togglePlayPause();
     } else if (ao === "pularAbertura") {
       /* Só pula o trecho marcado; sem marca ativa não chuta +85 s como a tecla verde faria. */
-      if (player.lastSkipTipo) player.skipIntro();
-      else avisoOrdem("Nada para pular agora");
+      if (trechoPulavelAgora()) {
+        player.skipIntro();
+        try {
+          if (window.saimoVodPlayer && saimoVodPlayer.active) saimoVodPlayer.esconderBotaoPular();
+        } catch (e) {}
+      } else avisoOrdem("Nada para pular agora");
     } else if (ao === "tocar") {
       if (video && video.paused) player.togglePlayPause();
     } else if (ao === "pular") {
@@ -15404,6 +15408,25 @@ document.addEventListener("DOMContentLoaded", function () {
       if (window.SaimoDiagnostico) SaimoDiagnostico.logEvento("ordem_externa_erro", (e && e.message) || "");
     }
   }
+  /* Marcas de abertura/recapitulação/créditos do que está tocando (vale para os dois players da TV). */
+  function marcasDoPlayer() {
+    var ch = player && player.currentChannel;
+    return ch && ch.skipMarks || player && player.skipMarks || [];
+  }
+  /* Trecho pulável neste instante — a mesma regra do botão "Pular abertura" da TV.
+     O player de filmes/séries tem lógica própria (lastSkipTipo só existe no player antigo). */
+  function trechoPulavelAgora() {
+    var v = player && player.video;
+    if (!v || !v.duration || player.isLive) return null;
+    var cur = v.currentTime || 0;
+    var dur = v.duration;
+    var ms = marcasDoPlayer();
+    for (var i = 0; i < ms.length; i++) {
+      var m = ms[i];
+      if (m && m.tipo !== "creditos" && cur >= m.inicio && cur < (m.fim != null ? m.fim : dur) - 1) return m;
+    }
+    return null;
+  }
   /* Estado que a ponte manda ao celular (o que está tocando e onde). */
   function estadoPonte() {
     var e = { tela: currentScreen, versao: window.SAIMO_VERSAO || "" };
@@ -15431,7 +15454,17 @@ document.addEventListener("DOMContentLoaded", function () {
         t.temProximo = currentPlayingEpIndex >= 0 && currentPlayingEpIndex < eps.length - 1;
       }
       /* Trecho que dá para pular agora (abertura, recapitulação…): o celular mostra o botão só nesse intervalo. */
-      if (!player.isLive && player.lastSkipTipo) t.pular = "Pular " + player.rotuloSkip(player.lastSkipTipo);
+      if (!player.isLive) {
+        var tr = trechoPulavelAgora();
+        if (tr) t.pular = "Pular " + player.rotuloSkip(tr.tipo);
+        /* Marcas da barra: o celular as desenha para a pessoa ver onde ficam abertura e créditos. */
+        var ms = marcasDoPlayer();
+        if (ms.length) {
+          t.marcas = ms.slice(0, 8).map(function (m) {
+            return { i: Math.round(m.inicio || 0), f: m.fim != null ? Math.round(m.fim) : -1, t: String(m.tipo || "") };
+          });
+        }
+      }
       e.tocando = t;
     }
     return e;
