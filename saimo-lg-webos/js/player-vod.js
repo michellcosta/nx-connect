@@ -446,12 +446,14 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     this.seekTo(this.cursorTime);
     this.cursorTime = 0;
     this.stepLevel = 0;
+    this.lastStepTime = 0;
     this.showOSD(3000);
   };
   _proto.cancelarScrubbing = function cancelarScrubbing() {
     this.isScrubbing = false;
     this.cursorTime = 0;
     this.stepLevel = 0;
+    this.lastStepTime = 0;
     if (this.dom.seekCursor) this.dom.seekCursor.classList.add("hidden");
     if (this.dom.stepBadge) this.dom.stepBadge.classList.add("hidden");
     this.showOSD(3000);
