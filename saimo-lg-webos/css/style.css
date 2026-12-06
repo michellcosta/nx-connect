@@ -5191,7 +5191,7 @@ body {
   display: none;
 }
 
-/* Abertura: o mesmo vídeo deitado do Android, por cima da home que carrega atrás. */
+/* Abertura do NX Connect: animação em código por cima da home que carrega atrás. */
 .abertura-app {
   position: fixed;
   left: 0;
@@ -5199,22 +5199,98 @@ body {
   width: 1920px;
   height: 1080px;
   z-index: 200;
-  background: #0B0F2A;
+  overflow: hidden;
+  background: #01020a;
 }
-
-.abertura-app video {
+.abertura-app.saindo { pointer-events: none; }
+.ab-camera {
   position: absolute;
   left: 0;
   top: 0;
   width: 1920px;
   height: 1080px;
-  background: #0B0F2A;
+  -webkit-transform-origin: 50% 46%;
+  transform-origin: 50% 46%;
 }
-
-.abertura-app.saindo {
+.ab-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
   opacity: 0;
-  transition: opacity 250ms linear;
-  pointer-events: none;
+  background:
+    radial-gradient(ellipse 900px 520px at 50% 46%, rgba(40, 90, 255, 0.34), rgba(40, 90, 255, 0) 70%),
+    radial-gradient(ellipse 1500px 900px at 50% 50%, #0a1248 0%, #050824 50%, #01020a 100%);
+}
+#ab-cv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.ab-nucleo {
+  position: absolute;
+  left: 790px;
+  top: 327px;
+  width: 340px;
+  height: 340px;
+  opacity: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, #fff, rgba(130, 210, 255, 0.8) 25%, rgba(90, 110, 255, 0.25) 60%, rgba(90, 110, 255, 0));
+}
+.ab-flare {
+  position: absolute;
+  left: 60px;
+  top: 495px;
+  width: 1800px;
+  height: 5px;
+  opacity: 0;
+  border-radius: 50%;
+  background: linear-gradient(90deg, rgba(90, 200, 255, 0), #7fdcff 38%, #fff 50%, #b9a2ff 62%, rgba(120, 90, 255, 0));
+  box-shadow: 0 0 28px 6px rgba(70, 170, 255, 0.65), 0 0 90px 24px rgba(110, 90, 255, 0.35);
+}
+.ab-logobox { position: absolute; left: 560px; top: 269px; width: 800px; height: 456px; }
+.ab-img, #ab-brilho {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 800px;
+  height: 456px;
+}
+.ab-img { background: url(nx-logo.png) center / 100% 100% no-repeat; }
+#ab-bloom {
+  opacity: 0;
+  -webkit-filter: blur(34px) brightness(1.9) saturate(1.3);
+  filter: blur(34px) brightness(1.9) saturate(1.3);
+}
+#ab-logo { opacity: 0; }
+.ab-nome {
+  position: absolute;
+  left: 0;
+  top: 742px;
+  width: 1920px;
+  text-align: center;
+  white-space: nowrap;
+  font: 600 64px/1 "Segoe UI", "Eurostile", "Helvetica Neue", Arial, sans-serif;
+  color: #f1f4ff;
+  letter-spacing: 0.62em;
+  padding-left: 0.62em;
+  text-shadow: 0 0 26px rgba(90, 170, 255, 0.45);
+}
+.ab-nome span { display: inline-block; opacity: 0; }
+.ab-linha {
+  position: absolute;
+  left: 510px;
+  top: 836px;
+  width: 900px;
+  height: 3px;
+  opacity: 0;
+  background: linear-gradient(90deg, rgba(41, 211, 255, 0), #29d3ff 25%, #fff 50%, #8d62ff 75%, rgba(141, 98, 255, 0));
+  box-shadow: 0 0 20px rgba(60, 170, 255, 0.85);
+}
+.ab-vinheta {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  background: radial-gradient(ellipse closest-side at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.75));
 }
 
 /* ── Multiview (2 e 4 Telas) ── */

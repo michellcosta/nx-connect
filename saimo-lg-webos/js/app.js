@@ -11217,7 +11217,7 @@ document.addEventListener("DOMContentLoaded", function () {
       key: "pularAbertura",
       grupo: "ligar",
       title: "Abertura da TV",
-      desc: "Vídeo de entrada ao ligar",
+      desc: "Animação de entrada ao ligar",
       type: "bool",
       on: "Pular",
       off: "Mostrar"
@@ -11413,7 +11413,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       if (settingsVer) {
         var ver = window.SAIMO_VERSAO || (window.SaimoVersao && SaimoVersao.ATUAL) || "2.0.0";
-        settingsVer.textContent = "Saimo TV (Versão NeXus " + ver + ")";
+        settingsVer.textContent = "NX Connect (versão " + ver + ")";
       }
       if (settingsIndex >= settingsDefs.length) settingsIndex = 0;
       focoSettings();

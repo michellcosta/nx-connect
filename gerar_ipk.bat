@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 echo ========================================================
-echo       Gerando pacote .ipk do Saimo TV para LG webOS
+echo       Gerando pacote .ipk do NX Connect para LG webOS
 echo ========================================================
 echo [1/2] Compilando e transpilando para Chromium 38 (webOS 3.x+)...
 call npm run build
@@ -24,5 +24,5 @@ if errorlevel 1 (
 )
 echo.
 echo Pacote gerado com sucesso na pasta raiz!
-dir /b com.saimo.tv_*.ipk
+dir /b com.nxconnect.tv_*.ipk
 pause

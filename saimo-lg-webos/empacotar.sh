@@ -1,5 +1,5 @@
 #!/bin/bash
-# Gera o IPK da Saimo TV para instalar na LG (webOS).
+# Gera o IPK do NX Connect para instalar na LG (webOS).
 #
 #   ./empacotar.sh              # sai em dist/
 #   ./empacotar.sh /tmp/ipk     # pasta de saída

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>NX Connect - abertura (protótipo)</title>
+<style>
+  :root { --ease: cubic-bezier(0.23, 1, 0.32, 1); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #palco {
+    position: absolute; left: 50%; top: 50%;
+    width: 1920px; height: 1080px;
+    transform-origin: center; transform: translate(-50%, -50%) scale(var(--s, 1));
+    background:
+      radial-gradient(1200px 700px at 50% 55%, #0b1450 0%, #050824 55%, #02030f 100%);
+    overflow: hidden;
+  }
+  /* curvas de fundo, como na arte da splash */
+  .onda { position: absolute; inset: 0; opacity: 0; }
+  .luz {
+    position: absolute; top: -20%; left: -40%; width: 40%; height: 140%;
+    background: linear-gradient(90deg, transparent, rgba(80,170,255,.22), rgba(150,90,255,.18), transparent);
+    transform: skewX(-18deg); opacity: 0;
+    filter: blur(18px);
+  }
+  #logo { position: absolute; left: 50%; top: 44%; width: 1000px; height: 500px; margin: -250px 0 0 -500px; overflow: visible; }
+  #nome {
+    position: absolute; left: 0; right: 0; top: 700px; text-align: center;
+    font: 600 66px/1 "Segoe UI", "Eurostile", "Helvetica Neue", Arial, sans-serif;
+    color: #eef2ff; letter-spacing: .55em; padding-left: .55em; opacity: 0;
+    text-shadow: 0 0 24px rgba(90,170,255,.35);
+  }
+  #linha {
+    position: absolute; left: 50%; top: 790px; width: 880px; height: 3px; margin-left: -440px;
+    background: linear-gradient(90deg, transparent, #29d3ff 25%, #7a5cff 75%, transparent);
+    box-shadow: 0 0 18px rgba(60,170,255,.8); transform: scaleX(0); opacity: 0;
+  }
+  #halo {
+    position: absolute; left: 50%; top: 44%; width: 1100px; height: 560px; margin: -280px 0 0 -550px;
+    background: radial-gradient(closest-side, rgba(70,150,255,.35), transparent); opacity: 0;
+  }
+  #dica { position: fixed; left: 12px; bottom: 10px; color: #6b7390; font: 13px sans-serif; z-index: 5; }
+  @media (prefers-reduced-motion: reduce) { .onda, .luz { display: none; } }
+</style>
+</head>
+<body>
+<div id="palco">
+  <svg class="onda" id="onda" viewBox="0 0 1920 1080" width="1920" height="1080">
+    <defs>
+      <linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#1a6cff" stop-opacity=".0"/><stop offset=".5" stop-color="#2aa0ff" stop-opacity=".55"/><stop offset="1" stop-color="#7a5cff" stop-opacity=".0"/></linearGradient>
+    </defs>
+    <path d="M0,260 C380,80 780,30 1180,-40" fill="none" stroke="url(#g1)" stroke-width="3"/>
+    <path d="M0,360 C420,140 860,60 1300,-20" fill="none" stroke="url(#g1)" stroke-width="2" opacity=".6"/>
+    <path d="M760,1100 C1180,980 1620,880 1960,640" fill="none" stroke="url(#g1)" stroke-width="3"/>
+    <path d="M900,1100 C1300,1020 1700,940 1960,780" fill="none" stroke="url(#g1)" stroke-width="2" opacity=".6"/>
+  </svg>
+  <div class="luz" id="luz"></div>
+  <div id="halo"></div>
+
+  <svg id="logo" viewBox="0 0 1000 500">
+    <defs>
+      <linearGradient id="gN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8f9ccc"/></linearGradient>
+      <linearGradient id="gX1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a7bff"/><stop offset="1" stop-color="#9b3cff"/></linearGradient>
+      <linearGradient id="gX2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27e6ff"/><stop offset="1" stop-color="#2a7bff"/></linearGradient>
+      <linearGradient id="gA" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8a3cff"/><stop offset=".45" stop-color="#2a8dff"/><stop offset="1" stop-color="#22e8ff"/></linearGradient>
+      <clipPath id="cArco"><rect id="cArcoRect" x="0" y="0" width="0" height="500"/></clipPath>
+      <filter id="brilho" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+
+    <g transform="translate(120 0)">
+    <!-- arco que envolve as letras -->
+    <g transform="translate(25 55) scale(.74 .8)"><g clip-path="url(#cArco)" filter="url(#brilho)">
+      <path id="arco" fill="url(#gA)"
+        d="M20,372 C60,420 330,430 520,330 C700,236 860,160 880,92 C890,60 860,38 800,34 C700,28 560,70 500,100 C650,60 780,60 810,80 C830,95 800,150 700,215 C560,305 330,395 20,372 Z"/>
+    </g></g>
+
+    <g transform="translate(70 120) skewX(-10)">
+      <!-- N -->
+      <g id="letraN">
+        <path fill="url(#gN)" d="M0,260 L0,0 L58,0 L158,150 L158,0 L216,0 L216,260 L158,260 L58,110 L58,260 Z"/>
+      </g>
+      <!-- X -->
+      <g id="letraX" transform="translate(250 0)">
+        <path fill="url(#gX1)" d="M0,0 L66,0 L196,260 L130,260 Z"/>
+        <path fill="url(#gX2)" stroke="#050824" stroke-width="7" stroke-linejoin="round" d="M130,0 L196,0 L66,260 L0,260 Z"/>
+      </g>
+    </g>
+    <!-- play -->
+    <g id="play" style="transform-origin: 590px 335px">
+      <path d="M552,288 L552,382 L628,335 Z" fill="#f4f6ff" stroke="#f4f6ff" stroke-width="14" stroke-linejoin="round" filter="url(#brilho)"/>
+    </g>
+    </g>
+  </svg>
+
+  <div id="nome">CONNECT</div>
+  <div id="linha"></div>
+</div>
+<div id="dica">clique ou tecle para reiniciar</div>
+
+<script>
+(function () {
+  var palco = document.getElementById('palco');
+  function ajustar() {
+    var s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    palco.style.setProperty('--s', s);
+  }
+  addEventListener('resize', ajustar); ajustar();
+
+  var EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
+  var anims = [];
+  function el(id) { return document.getElementById(id); }
+  function a(node, frames, opts) {
+    opts.easing = opts.easing || EASE; opts.fill = 'both';
+    var x = node.animate(frames, opts); anims.push(x); return x;
+  }
+
+  function rodar() {
+    anims.forEach(function (x) { x.cancel(); }); anims = [];
+    var N = el('letraN'), X = el('letraX'), P = el('play');
+
+    a(el('onda'), [{ opacity: 0 }, { opacity: 1 }], { duration: 900 });
+    a(el('halo'), [{ opacity: 0, transform: 'scale(.85)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 1200, delay: 350 });
+    a(el('luz'), [
+      { opacity: 0, transform: 'skewX(-18deg) translateX(0)' },
+      { opacity: 1, offset: .3 },
+      { opacity: 0, transform: 'skewX(-18deg) translateX(3600px)' }
+    ], { duration: 1500, easing: 'cubic-bezier(.4,0,.2,1)' });
+
+    // N e X deslizam e se encaixam
+    a(N, [{ opacity: 0, transform: 'translateX(-70px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 620, delay: 250 });
+    a(X, [{ opacity: 0, transform: 'translateX(320px)' }, { opacity: 1, transform: 'translateX(250px)' }], { duration: 620, delay: 380 });
+    a(P, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 480, delay: 900 });
+
+    // arco desenhado da esquerda para a direita (clip animado via rAF, SVG não anima 'width' por CSS)
+    var rect = el('cArcoRect'), t0 = performance.now(), D = 800, atraso = 600;
+    rect.__vivo = t0;
+    (function passo(t) {
+      var p = Math.min(Math.max((t - t0 - atraso) / D, 0), 1);
+      var e = 1 - Math.pow(1 - p, 4);            // ease-out forte
+      rect.setAttribute('width', 1000 * e);
+      if (p < 1 && rect.__vivo === t0) requestAnimationFrame(passo);
+    })(t0);
+
+    a(el('nome'), [{ opacity: 0, letterSpacing: '.95em', transform: 'translateY(10px)' }, { opacity: 1, letterSpacing: '.55em', transform: 'translateY(0)' }], { duration: 900, delay: 1150 });
+    a(el('linha'), [{ opacity: 0, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)' }], { duration: 800, delay: 1500 });
+
+    // saída: tudo some em fade, mais rápida que a entrada
+    a(palco, [{ opacity: 1 }, { opacity: 0 }], { duration: 350, delay: 3300, easing: 'ease-in' });
+  }
+  rodar();
+  addEventListener('click', rodar);
+  addEventListener('keydown', rodar);
+})();
+</script>
+</body>
+</html>

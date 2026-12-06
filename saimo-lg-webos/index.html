@@ -3,14 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0, user-scalable=no">
-  <title>Saimo TV</title>
+  <title>NX Connect</title>
   <link rel="icon" type="image/png" href="icon.png">
-  <link rel="stylesheet" href="css/style.css?v=xt158">
+  <link rel="stylesheet" href="css/style.css?v=xt159">
 </head>
 <body>
 
   <div id="abertura-app" class="abertura-app">
-    <video id="abertura-video" width="1920" height="1080" muted playsinline preload="none"></video>
+    <div id="ab-camera" class="ab-camera">
+      <div id="ab-bg" class="ab-bg"></div>
+      <canvas id="ab-cv" width="1920" height="1080"></canvas>
+      <div id="ab-nucleo" class="ab-nucleo"></div>
+      <div id="ab-flare" class="ab-flare"></div>
+      <div class="ab-logobox">
+        <div id="ab-bloom" class="ab-img"></div>
+        <div id="ab-logo" class="ab-img"></div>
+        <canvas id="ab-brilho" width="800" height="456"></canvas>
+      </div>
+      <div id="ab-nome" class="ab-nome"></div>
+      <div id="ab-linha" class="ab-linha"></div>
+    </div>
+    <div class="ab-vinheta"></div>
   </div>
 
   <div id="screen-home" class="screen">
@@ -19,7 +32,7 @@
     <nav id="home-side-menu" class="home-side-menu" aria-hidden="true">
       <div class="home-side-menu-brand">
         <img src="icon.png" alt="" class="home-side-logo">
-        <span>Saimo TV</span>
+        <span>NX Connect</span>
       </div>
       <button type="button" class="home-side-item" data-section="buscar">Buscar</button>
       <button type="button" class="home-side-item" data-section="home">Início</button>
@@ -36,7 +49,7 @@
       <header class="home-header">
         <div class="logo-area">
           <img src="icon.png" alt="" class="home-logo">
-          <div class="app-title">Saimo TV</div>
+          <div class="app-title">NX Connect</div>
         </div>
         <nav class="home-explore" id="home-explore">
           <button class="explore-chip is-current" data-section="home">Início</button>
@@ -175,7 +188,7 @@
       <aside class="tv-ajustes-nav-wrap">
         <div class="tv-ajustes-brand">Ajustes</div>
         <div id="settings-nav" class="tv-ajustes-nav"></div>
-        <p class="settings-ver" id="settings-ver">Saimo TV (1.0.5) - atualizado por NeXus</p>
+        <p class="settings-ver" id="settings-ver">NX Connect</p>
       </aside>
       <section class="tv-ajustes-main">
         <h1 id="settings-heading">Ajustes</h1>
@@ -231,7 +244,7 @@
         <img id="parear-qr" class="parear-qr" alt="QR">
       </div>
       <div class="parear-tv-side">
-        <p class="parear-kicker">Saimo TV</p>
+        <p class="parear-kicker">NX Connect</p>
         <h1>Ligar com o celular</h1>
         <p class="parear-hint">Aponte a câmera para o QR. O código vale 6 minutos.</p>
         <div id="parear-code" class="parear-code">------</div>
@@ -749,7 +762,7 @@
 
   <div id="sair-app" class="sair-app" hidden>
     <div class="sair-app-box">
-      <div class="sair-app-titulo">Deseja sair do Saimo TV?</div>
+      <div class="sair-app-titulo">Deseja sair do NX Connect?</div>
       <div class="sair-app-btns">
         <button type="button" id="sair-app-nao" class="sair-app-btn">Não</button>
         <button type="button" id="sair-app-sim" class="sair-app-btn">Sim</button>
@@ -765,7 +778,7 @@
   <script src="js/channels_data.js"></script>
   <script src="js/ajustes.js?v=xt135"></script>
   <script src="js/adultos.js?v=xt1"></script>
-  <script src="js/abertura.js?v=xt129"></script>
+  <script src="js/abertura.js?v=xt130"></script>
   <script src="js/fonte-preferida.js?v=xt56"></script>
   <script src="js/listas-oficiais.js"></script>
   <script src="js/contexto.js"></script>
@@ -792,6 +805,6 @@
   <script src="js/jogos-espn.js?v=xt136"></script>
   <script src="js/novelinhas.js?v=xt1"></script>
   <script src="js/ponte.js?v=1"></script>
-  <script src="js/app.js?v=xt205"></script>
+  <script src="js/app.js?v=xt206"></script>
 </body>
 </html>
