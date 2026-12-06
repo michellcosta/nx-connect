@@ -13,7 +13,7 @@ if errorlevel 1 (
 )
 echo.
 echo [2/2] Empacotando com ares-package...
-npx -p @webosose/ares-cli ares-package ./saimo-lg-webos -o . ^
+npx -p @webosose/ares-cli ares-package ./nx-connect-webos -o . ^
   -e worker -e dist -e .git -e "*.py" -e __pycache__ -e "*.md" -e empacotar.sh ^
   -e src -e .gitignore
 if errorlevel 1 (

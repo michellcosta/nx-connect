@@ -30,7 +30,7 @@ jobs:
       - name: Versão — tag tem que bater com o appinfo.json
         run: |
           TAG="${GITHUB_REF_NAME#v}"
-          APPINFO=$(node -p "require('./saimo-lg-webos/appinfo.json').version")
+          APPINFO=$(node -p "require('./nx-connect-webos/appinfo.json').version")
           echo "tag=$TAG appinfo=$APPINFO"
           if [ "$TAG" != "$APPINFO" ]; then
             echo "::error::A tag v$TAG difere da versão $APPINFO do appinfo.json — suba os dois juntos."
@@ -39,7 +39,7 @@ jobs:
 
       - name: Empacotar IPK
         run: |
-          npx -y -p @webosose/ares-cli ares-package ./saimo-lg-webos -o . \
+          npx -y -p @webosose/ares-cli ares-package ./nx-connect-webos -o . \
             -e worker -e dist -e .git -e "*.py" -e __pycache__ -e "*.md" \
             -e empacotar.sh -e src -e .gitignore
           ls -lh com.nxconnect.tv_*.ipk

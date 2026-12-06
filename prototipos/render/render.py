@@ -14,7 +14,7 @@ import imageio_ffmpeg
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.abspath(os.path.join(AQUI, '..', '..'))
 FRAMES = os.path.join(AQUI, 'frames')
-SAIDA = os.path.join(RAIZ, 'saimo-lg-webos', 'abertura.mp4')
+SAIDA = os.path.join(RAIZ, 'nx-connect-webos', 'abertura.mp4')
 FPS = 30
 DURACAO = 4.55
 N = int(round(DURACAO * FPS))

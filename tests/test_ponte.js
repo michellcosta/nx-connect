@@ -1,5 +1,5 @@
 const http=require("http"),crypto=require("crypto"),fs=require("fs"),os=require("os"),assert=require("assert");
-const code=fs.readFileSync("saimo-lg-webos/js/ponte.js","utf8");
+const code=fs.readFileSync("nx-connect-webos/js/ponte.js","utf8");
 const win={SAIMO_VERSAO:"2.1.5"};
 const SaimoPonte=new Function("window","WebSocket",code+";return SaimoPonte;")(win,WebSocket);
 const ip=Object.values(os.networkInterfaces()).flat().find(i=>i.family==="IPv4"&&!i.internal&&/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(i.address));

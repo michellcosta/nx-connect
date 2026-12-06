@@ -80,11 +80,11 @@ npm run build     # transpila src/ → js/ (Chromium 38, webOS 3.x+) e gera js/v
 gerar_ipk.bat     # Windows — empacota o IPK com ares-package (ou use empacotar.sh no Linux/Mac)
 ```
 
-Estrutura principal: `saimo-lg-webos/` (app), `saimo-lg-webos/worker/` (worker Cloudflare: proxy, EPG em KV, ranking), `tools/` (build e conversores).
+Estrutura principal: `nx-connect-webos/` (app), `nx-connect-webos/worker/` (worker Cloudflare: proxy, EPG em KV, ranking), `tools/` (build e conversores).
 
 ### Como lançar uma versão nova
 
-1. Suba a versão em `saimo-lg-webos/appinfo.json` (é dela que o `js/versao.js` e o nome do IPK derivam)
+1. Suba a versão em `nx-connect-webos/appinfo.json` (é dela que o `js/versao.js` e o nome do IPK derivam)
 2. Commite e marque a tag **igual à versão**: `git tag v2.0.3 && git push origin main --tags`
 3. O GitHub Action builda o IPK e publica a Release automaticamente com o arquivo anexado
 

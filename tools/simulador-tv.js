@@ -5,7 +5,7 @@
  * Faz o notebook "virar uma TV" para o Controle-LG:
  *   - responde a descoberta SSDP (a TV aparece em "TVs encontradas" no celular);
  *   - fala SSAP na porta 3000 (pareamento automático, volume, lista de apps, launch);
- *   - serve o app (saimo-lg-webos) em http://IP:3000/ e repassa ao navegador as ordens
+ *   - serve o app (nx-connect-webos) em http://IP:3000/ e repassa ao navegador as ordens
  *     de launch e os botões do direcional como se fossem do controle remoto.
  *
  * Uso (da pasta SaimoPlayer):   node tools/simulador-tv.js
@@ -22,7 +22,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const RAIZ_APP = path.join(__dirname, "..", "saimo-lg-webos");
+const RAIZ_APP = path.join(__dirname, "..", "nx-connect-webos");
 const PORTA = parseInt(process.env.SIM_PORTA || "3000", 10);
 const NX_ID = "com.nxconnect.tv";
 const GUID_WS = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
