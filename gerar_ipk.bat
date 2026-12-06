@@ -24,5 +24,8 @@ if errorlevel 1 (
 )
 echo.
 echo Pacote gerado com sucesso na pasta raiz!
-dir /b com.nxconnect.tv_*.ipk
+for /f "delims=" %%F in ('dir /b com.nxconnect.tv_*_all.ipk') do (
+  for /f "tokens=2 delims=_" %%V in ("%%F") do move /y "%%F" "nxconnect.tv_%%V.ipk" >nul
+)
+dir /b nxconnect.tv_*.ipk
 pause
