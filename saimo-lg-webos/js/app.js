@@ -16100,7 +16100,16 @@ document.addEventListener("DOMContentLoaded", function () {
           })
         });
       });
-      cb(null, { filas: filas });
+      /* Capas que o acervo ainda nao tinha: busca como nos favoritos (ate 4 s) antes de responder. */
+      var todos = [];
+      filas.forEach(function (fl) {
+        fl.itens.forEach(function (o) {
+          todos.push(o);
+        });
+      });
+      completarCapasPonte(todos, function () {
+        cb(null, { filas: filas });
+      });
     }
     setTimeout(function () {
       fim([]);
