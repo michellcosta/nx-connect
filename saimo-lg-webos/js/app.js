@@ -16060,8 +16060,18 @@ document.addEventListener("DOMContentLoaded", function () {
       respondeu = true;
       var esconder = window.SaimoAdultos && SaimoAdultos.esconder();
       var rows = [];
-      (filas || []).forEach(function (f) {
-        if (rows.length >= 10) return;
+      /* alem do em alta/lancamentos: "Porque voce assistiu X" e "Assistidos recentemente", como no On Demand da TV */
+      var extras = [];
+      try {
+        var pqx = porqueAssistiuItems(12);
+        if (pqx && pqx.titulo && pqx.items && pqx.items.length >= 4) extras.push({ title: pqx.titulo, items: pqx.items });
+      } catch (ePq) {}
+      try {
+        var recx = recentWatchedItems();
+        if (recx && recx.length >= 3) extras.push({ title: "Assistidos recentemente", items: recx.slice(0, 14) });
+      } catch (eRc) {}
+      (filas || []).concat(extras).forEach(function (f) {
+        if (rows.length >= 12) return;
         var itens = [];
         (f.items || []).forEach(function (it) {
           if (!it || !(it.title || it.name) || itens.length >= 18) return;
@@ -16089,6 +16099,35 @@ document.addEventListener("DOMContentLoaded", function () {
       });
     } catch (e) {
       fim([]);
+    }
+  }
+  /* Quatro capas de cada categoria do On Demand (o mosaico dos cartoes da home do celular). */
+  function capasSecoesParaPonte(args, cb) {
+    var feito = false;
+    function fim() {
+      if (feito) return;
+      feito = true;
+      var out = {};
+      ["filmes", "series", "animes", "doramas", "novelas", "kids"].forEach(function (k) {
+        var urls = [];
+        try {
+          urls = capasDaSecao(k, 4) || [];
+        } catch (e) {}
+        /* o mosaico da TV usa w92; no celular precisa de mais */
+        out[k] = urls.map(function (u) {
+          return String(u).replace(/\/w92\//, "/w185/");
+        });
+      });
+      cb(null, out);
+    }
+    setTimeout(fim, 6000);
+    var gar = function (k) {
+      return Promise.resolve(garantirColecao(k)).catch(function () {});
+    };
+    try {
+      Promise.all([gar("animes"), gar("doramas"), gar("novelas"), gar("kids"), Promise.resolve(carregarAcervo()).catch(function () {})]).then(fim, fim);
+    } catch (e2) {
+      fim();
     }
   }
   /* Fileiras de uma categoria do On Demand (filmes, series, animes, doramas, novelas, kids): as mesmas da TV. */
@@ -16241,6 +16280,7 @@ document.addEventListener("DOMContentLoaded", function () {
     SaimoPonte.responder("detalhe", detalheParaPonte);
     SaimoPonte.responder("descobrir", descobrirParaPonte);
     SaimoPonte.responder("secao", secaoParaPonte);
+    SaimoPonte.responder("capasSecoes", capasSecoesParaPonte);
     SaimoPonte.responder("canais", canaisParaPonte);
     SaimoPonte.responder("faixas", faixasParaPonte);
     SaimoPonte.responder("agora", agoraParaPonte);
