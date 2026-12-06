@@ -3142,6 +3142,115 @@ document.addEventListener("DOMContentLoaded", function () {
       if (item.titlePt) homeHeroItem.titlePt = item.titlePt;
       mostrarFundoHero(urlArteHero(homeHeroItem, null), homeHeroItem);
     }
+    /* Destaque que gira: a cada 9 s troca para o próximo de "Em alta", só se
+       a pessoa não estiver no destaque e a imagem nova já tiver carregado
+       (sem piscar). Só opacity/transform, 200 ms de texto + 600 ms de fundo. */
+    var homeHeroRot = { lista: [], i: 0, timer: 0, ocupado: false };
+    function agendarRotacaoHero(lista, continuando) {
+      if (homeHeroRot.timer) {
+        clearInterval(homeHeroRot.timer);
+        homeHeroRot.timer = 0;
+      }
+      homeHeroRot.lista = (lista || []).filter(function (x) {
+        return x && x.title;
+      }).slice(0, 6);
+      homeHeroRot.i = 0;
+      if (continuando || homeHeroRot.lista.length < 2) return;
+      homeHeroRot.timer = setInterval(rotacionarHero, 9000);
+      pintarPontosHero();
+    }
+    /* Barrinhas do destaque: uma por item; a ativa enche em 9 s (o tempo até
+       a próxima troca). Só transform/opacity. */
+    function pintarPontosHero() {
+      if (!homeHero) return;
+      var el = document.getElementById("home-hero-dots");
+      var r = homeHeroRot;
+      if (r.lista.length < 2 || !r.timer) {
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+        return;
+      }
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "home-hero-dots";
+        el.className = "home-hero-dots";
+        homeHero.appendChild(el);
+      }
+      el.innerHTML = "";
+      for (var k = 0; k < r.lista.length; k++) {
+        var d = document.createElement("span");
+        d.className = "hero-dot" + (k === r.i ? " ativo" : k < r.i ? " visto" : "");
+        if (k === r.i) d.appendChild(document.createElement("i"));
+        el.appendChild(d);
+      }
+    }
+    function rotacionarHero() {
+      var r = homeHeroRot;
+      if (r.ocupado || document.hidden || currentScreen !== "home" || homeZone === "hero") return;
+      if (!heroVisivel() || homeHeroContinue || !r.lista.length) return;
+      var idxProx = (r.i + 1) % r.lista.length;
+      var prox = r.lista[idxProx];
+      var url = urlArteHero(prox, fichaPronta(prox));
+      if (!url) {
+        r.i = idxProx;
+        return;
+      }
+      r.ocupado = true;
+      var livre = setTimeout(function () {
+        r.ocupado = false;
+      }, 6000);
+      var img = new Image();
+      img.onload = function () {
+        if (!heroVisivel() || homeHeroContinue || homeZone === "hero") {
+          clearTimeout(livre);
+          r.ocupado = false;
+          return;
+        }
+        homeHero.classList.add("hero-troca");
+        setTimeout(function () {
+          r.i = idxProx;
+          trocarHero(prox);
+          pintarPontosHero();
+          clearTimeout(livre);
+          setTimeout(function () {
+            r.ocupado = false;
+          }, 700);
+        }, 200);
+      };
+      img.onerror = function () {
+        clearTimeout(livre);
+        r.ocupado = false;
+      };
+      img.src = url;
+    }
+    function trocarHero(item) {
+      homeHeroItem = item;
+      homeHeroContinue = false;
+      if (homeHeroBg && homeHeroBg.parentNode && homeHeroBg.dataset.url) {
+        var sai = homeHeroBg.cloneNode(false);
+        sai.removeAttribute("id");
+        sai.className = "home-hero-bg pronta home-hero-saindo";
+        homeHeroBg.parentNode.insertBefore(sai, homeHeroBg.nextSibling);
+        void sai.offsetWidth;
+        sai.classList.add("some");
+        setTimeout(function () {
+          if (sai.parentNode) sai.parentNode.removeChild(sai);
+        }, 700);
+      }
+      if (homeHeroKicker) homeHeroKicker.textContent = "Em alta";
+      if (homeSpotTitle) homeSpotTitle.textContent = nomeTela(item);
+      paintHeroChips([item.year || ""]);
+      if (homeSpotOverview) homeSpotOverview.textContent = item.sinopsePt || "";
+      if (btnHeroPlay) btnHeroPlay.textContent = "Assistir";
+      var imediata = fichaPronta(item);
+      mostrarFundoHero(urlArteHero(item, imediata), item);
+      if (imediata) aplicarFichaHero(item, imediata);
+      if (window.SaimoFicha && item.title) {
+        SaimoFicha.de(item.title, item.type === "series").then(function (f) {
+          return aplicarFichaHero(item, f);
+        }).catch(function () {});
+      }
+      homeHero.classList.remove("hero-troca");
+    }
     function paintHero(item, isContinue) {
       if (item && homeHeroTravado && homeHeroItem && !mesmoTituloHero(homeHeroItem, item)) {
         mesclarArteHero(item);
@@ -3244,6 +3353,19 @@ document.addEventListener("DOMContentLoaded", function () {
         syncHomeRow(n, buckets[n]);
       });
     }
+    /* A fonte manda o relógio de alguns esportes sem os dois pontos
+       (futebol americano: "1427'" = 14:27). Futebol segue igual ("63'"). */
+    function fmtTempoJogo(t) {
+      var x = String(t || "").trim();
+      var m = /^(\d{1,2})(\d{2})'$/.exec(x);
+      if (!m) return x;
+      var n = parseInt(m[1] + m[2], 10);
+      var min = parseInt(m[1], 10);
+      var seg = parseInt(m[2], 10);
+      var quatro = x.length === 5;
+      if (seg > 59 || min > 20 || !(quatro || n >= 130)) return x;
+      return min + ":" + m[2];
+    }
     function paintHook(jogos) {
       homeJogosHoje = blocoLigado("jogo") ? jogos || [] : [];
       jogosAgendaHoje = homeJogosHoje;
@@ -3258,8 +3380,18 @@ document.addEventListener("DOMContentLoaded", function () {
         return window.SaimoExtra && SaimoExtra.aoVivo(j);
       }).length;
       homeHook.classList.remove("hidden");
+      homeHook.classList.remove("home-hook-vivo");
       if (vivos) {
-        homeHook.innerHTML = '<div class="hook-match">Jogos de hoje</div>' + '<div class="hook-meta ao-vivo">' + vivos + " ao vivo</div>";
+        homeHook.innerHTML = '<div class="hook-match">Jogos de hoje</div>' + '<div class="hook-meta ao-vivo"><span class="hook-dot"></span>' + vivos + " ao vivo</div>" + '<div class="hook-jogo"></div>';
+        var jv = homeJogosHoje.filter(function (j) {
+          return window.SaimoExtra && SaimoExtra.aoVivo(j);
+        })[0];
+        var linhaJv = homeHook.querySelector(".hook-jogo");
+        if (jv && jv.casa && jv.fora && linhaJv) {
+          var plc = typeof jv.placarCasa === "number" && typeof jv.placarFora === "number" ? " " + jv.placarCasa + " × " + jv.placarFora + " " : " × ";
+          linhaJv.textContent = jv.casa + plc + jv.fora + (jv.tempo ? " · " + fmtTempoJogo(jv.tempo) : "");
+        }
+        homeHook.classList.add("home-hook-vivo");
       } else if (homeJogosHoje.length) {
         var n = homeJogosHoje.length;
         homeHook.innerHTML = '<div class="hook-match">Jogos de hoje</div>' + '<div class="hook-meta">' + n + (n === 1 ? " jogo" : " jogos") + "</div>";
@@ -3666,6 +3798,7 @@ document.addEventListener("DOMContentLoaded", function () {
               } else {
                 paintHero(heroCand, !!filmeCont);
               }
+              agendarRotacaoHero(emAlta, !!filmeCont);
               break;
             case 7:
               if (!(geracao !== homeBuildGen)) {
@@ -3719,6 +3852,7 @@ document.addEventListener("DOMContentLoaded", function () {
               preencherCapasHome();
               if (homeRow >= homeData.length) homeRow = 0;
               homeReady = true;
+              if (window.SaimoVersao) SaimoVersao.verificar();
               if (window.SaimoDiagnostico && window._saimoBootT0) SaimoDiagnostico.logEvento("perf", "home pronta: " + (Date.now() - window._saimoBootT0) + "ms desde boot");
               if (currentScreen === "home") updateHomeFocus();
               if (window.SaimoFicha) {
@@ -4079,7 +4213,7 @@ document.addEventListener("DOMContentLoaded", function () {
       info.className = "jogo-hoje-info";
       var estado = document.createElement("span");
       estado.className = "jogo-hoje-estado " + (vivo ? "vivo" : fimDeJogo ? "fim" : futuro ? "breve" : "");
-      estado.textContent = vivo ? "AO VIVO" + (j.tempo ? " · " + j.tempo : "") : fimDeJogo ? j.tempo : futuro ? "EM BREVE" : quando;
+      estado.textContent = vivo ? "AO VIVO" + (j.tempo ? " · " + fmtTempoJogo(j.tempo) : "") : fimDeJogo ? j.tempo : futuro ? "EM BREVE" : quando;
       info.appendChild(estado);
       var resto = ehDia ? [quando, "sem canal"].filter(Boolean).join(" · ") : [vivo ? quando : "", j.liga, canal].filter(Boolean).join(" · ");
       var fora = ehDia ? "" : j.canal ? "" : canal ? " · canal fora da lista" : "";
@@ -4457,7 +4591,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var meta = document.createElement("div");
       meta.className = "ficha-meta";
       var vivo = !!(window.SaimoExtra && SaimoExtra.aoVivo(j));
-      meta.textContent = [vivo ? "AO VIVO" + (j.tempo ? " · " + j.tempo : "") : j.estado === "post" ? j.tempo || "ENCERRADO" : window.SaimoExtra ? SaimoExtra.quando(j.inicio) : "", j.liga].filter(Boolean).join(" · ");
+      meta.textContent = [vivo ? "AO VIVO" + (j.tempo ? " · " + fmtTempoJogo(j.tempo) : "") : j.estado === "post" ? j.tempo || "ENCERRADO" : window.SaimoExtra ? SaimoExtra.quando(j.inicio) : "", j.liga].filter(Boolean).join(" · ");
       meio.appendChild(placar);
       meio.appendChild(meta);
       if (j.canal) {
@@ -12058,7 +12192,8 @@ document.addEventListener("DOMContentLoaded", function () {
       var aoVivo = p.start <= agora && agora < p.stop;
       guideHeroTitle.textContent = p.title;
       if (guideHeroMeta) {
-        guideHeroMeta.textContent = [ch.name, aoVivo ? restamTxt(p.stop) : horaGuia(p.start), ch.category].filter(Boolean).join("   ·   ");
+        var dicaLembrete = aoVivo || p.start <= agora ? "" : mapaLembretes()[chaveLembrete(ch.name, p.start)] ? "Lembrete ativo (verde remove)" : "Verde: lembrete";
+        guideHeroMeta.textContent = [ch.name, aoVivo ? restamTxt(p.stop) : horaGuia(p.start), ch.category, dicaLembrete].filter(Boolean).join("   ·   ");
       }
       if (guideHeroOverview) guideHeroOverview.textContent = p.desc || "Sinopse indisponível.";
       var posterEl = document.getElementById("guide-hero-poster");
@@ -12207,6 +12342,7 @@ document.addEventListener("DOMContentLoaded", function () {
         blocks.appendChild(b);
         return;
       }
+      var lembretes = mapaLembretes();
       row.list.forEach(function (p, pi) {
         var a = Math.max(p.start, from);
         var bStop = Math.min(p.stop, to);
@@ -12216,7 +12352,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         var b = document.createElement("div");
         var isNow = p.start <= agora && agora < p.stop;
-        b.className = "guide-prog" + (isNow ? " now" : "");
+        b.className = "guide-prog" + (isNow ? " now" : "") + (!isNow && p.start > agora && lembretes[chaveLembrete(row.ch.name, p.start)] ? " lembrete" : "");
         b.style.left = (a - from) / 60000 * GUIDE_PX + "px";
         b.style.width = Math.max(56, (bStop - a) / 60000 * GUIDE_PX) + "px";
         var sub = isNow ? restamTxt(p.stop) : horaGuia(p.start);
@@ -12466,6 +12602,128 @@ document.addEventListener("DOMContentLoaded", function () {
       guideZone = "list";
       updateGuideFocus();
     }
+    /* ---------- Lembrete de programa (guia) ----------
+       Verde no guia marca/desmarca um programa que ainda não começou. Quando
+       chega a hora (30 s antes), aparece um aviso por cima de tudo; OK abre o
+       canal. Guardado em localStorage; só dispara com o app aberto. */
+    var LEMBRETES_KEY = "saimo_lembretes";
+    var lembreteToastEl = null;
+    var lembreteToastTimer = 0;
+    var lembreteAtual = null;
+    function lerLembretes() {
+      try {
+        var a = JSON.parse(localStorage.getItem(LEMBRETES_KEY) || "[]");
+        return Array.isArray(a) ? a : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    function gravarLembretes(a) {
+      try {
+        localStorage.setItem(LEMBRETES_KEY, JSON.stringify(a.slice(-30)));
+      } catch (e) {}
+    }
+    function chaveLembrete(canal, start) {
+      return canal + "|" + start;
+    }
+    function mapaLembretes() {
+      var m = {};
+      lerLembretes().forEach(function (l) {
+        m[l.k] = true;
+      });
+      return m;
+    }
+    function alternarLembrete(canal, p) {
+      var k = chaveLembrete(canal, p.start);
+      var lista = lerLembretes();
+      var tinha = lista.some(function (l) {
+        return l.k === k;
+      });
+      if (tinha) {
+        gravarLembretes(lista.filter(function (l) {
+          return l.k !== k;
+        }));
+        return false;
+      }
+      lista.push({ k: k, canal: canal, titulo: p.title, start: p.start });
+      gravarLembretes(lista);
+      return true;
+    }
+    function esconderAvisoLembrete() {
+      clearTimeout(lembreteToastTimer);
+      lembreteAtual = null;
+      if (lembreteToastEl) lembreteToastEl.classList.remove("visivel");
+    }
+    function mostrarAvisoLembrete(kicker, titulo, sub, acao, ms) {
+      if (!lembreteToastEl) {
+        lembreteToastEl = document.createElement("div");
+        lembreteToastEl.className = "saimo-lembrete";
+        document.body.appendChild(lembreteToastEl);
+      }
+      lembreteToastEl.innerHTML = "";
+      [["lembrete-kicker", kicker], ["lembrete-titulo", titulo], ["lembrete-sub", sub], ["lembrete-acao", acao]].forEach(function (par) {
+        if (!par[1]) return;
+        var d = document.createElement("div");
+        d.className = par[0];
+        d.textContent = par[1];
+        lembreteToastEl.appendChild(d);
+      });
+      void lembreteToastEl.offsetWidth;
+      lembreteToastEl.classList.add("visivel");
+      clearTimeout(lembreteToastTimer);
+      lembreteToastTimer = setTimeout(esconderAvisoLembrete, ms || 3000);
+    }
+    function alternarLembreteGuia() {
+      var hit = programaFocado();
+      if (!hit || !hit.p) {
+        mostrarAvisoLembrete("", "Sem programação neste canal", "Escolha um canal com guia para marcar lembrete.", "", 3000);
+        return;
+      }
+      var p = hit.p;
+      var nome = hit.row.ch.name;
+      if (p.start <= Date.now()) {
+        mostrarAvisoLembrete("", "Esse programa já começou", "Escolha um que ainda vai começar para ser avisado.", "", 3000);
+        return;
+      }
+      var ligou = alternarLembrete(nome, p);
+      lembreteAtual = null;
+      mostrarAvisoLembrete("LEMBRETE", ligou ? "Você será avisado" : "Lembrete removido", p.title + " · " + nome + " · " + horaGuia(p.start), "", 3000);
+      atualizarLinhaGuia(guideIndex);
+      updateGuideHero();
+    }
+    function checarLembretes() {
+      var agora = Date.now();
+      var lista = lerLembretes();
+      var resto = [];
+      var devido = null;
+      lista.forEach(function (l) {
+        if (agora - l.start > 10 * 60000) return;
+        if (!devido && l.start - agora <= 30000) {
+          devido = l;
+          return;
+        }
+        resto.push(l);
+      });
+      if (resto.length !== lista.length) gravarLembretes(resto);
+      if (!devido) return;
+      lembreteAtual = devido;
+      mostrarAvisoLembrete("COMEÇA AGORA", devido.titulo, devido.canal, canalPorNome(devido.canal) ? "OK para assistir" : "", 15000);
+      lembreteAtual = devido;
+      if (!canalPorNome(devido.canal)) lembreteAtual = null;
+    }
+    setInterval(checarLembretes, 20000);
+    window.addEventListener("keydown", function (e) {
+      if (!lembreteAtual || !lembreteToastEl || !lembreteToastEl.classList.contains("visivel")) return;
+      if (e.keyCode !== 13) return;
+      var ch = canalPorNome(lembreteAtual.canal);
+      esconderAvisoLembrete();
+      if (!ch) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      sairDoPlayerSeAberto();
+      returnScreen = "home";
+      launchCanalComFonte(ch);
+    }, true);
     function tuneGuide() {
       var row = guideData[guideIndex];
       if (!row || !row.ch) return;
@@ -13294,6 +13552,8 @@ document.addEventListener("DOMContentLoaded", function () {
           }
         } else if (currentScreen === "jogoshoje") {
           openTabela("jogoshoje");
+        } else if (currentScreen === "guia" && guideZone === "list") {
+          alternarLembreteGuia();
         }
         return;
       }

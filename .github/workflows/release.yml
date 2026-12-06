@@ -42,13 +42,13 @@ jobs:
           npx -y -p @webosose/ares-cli ares-package ./saimo-lg-webos -o . \
             -e worker -e dist -e .git -e "*.py" -e __pycache__ -e "*.md" \
             -e empacotar.sh -e src -e .gitignore
-          ls -lh com.saimo.tv_*.ipk
+          ls -lh com.nxconnect.tv_*.ipk
 
       - name: Criar a Release com o IPK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          IPK=$(ls com.saimo.tv_*.ipk | head -n1)
+          IPK=$(ls com.nxconnect.tv_*.ipk | head -n1)
           gh release create "$GITHUB_REF_NAME" "$IPK" \
-            --title "Saimo TV ${GITHUB_REF_NAME#v}" \
+            --title "NX Connect ${GITHUB_REF_NAME#v}" \
             --generate-notes

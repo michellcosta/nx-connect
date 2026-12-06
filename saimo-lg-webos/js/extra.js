@@ -444,21 +444,23 @@ var SaimoExtra = {
 window.SaimoExtra = SaimoExtra;
 
 /**
- * Aviso de versão nova, como o Mac faz: lê o versao.json publicado no máximo
- * uma vez por dia e, se houver número maior que o instalado, mostra um aviso
- * discreto na home. Só isso — a TV não baixa nem recarrega nada sozinha.
+ * Aviso de versão nova do NX Connect. Consulta a última Release do repositório
+ * michellcosta/nx-connect no GitHub (no máximo uma vez por dia) e, se a versão
+ * publicada for maior que a instalada, mostra um aviso discreto na home por
+ * alguns segundos. Só avisa: a TV não baixa nem instala nada sozinha.
  */
 var SaimoVersao = {
-  ATUAL: (typeof window !== "undefined" && window.SAIMO_VERSAO) || "2.0.0",
-  ENDERECO: "https://canais-saimo.pages.dev/versao.json",
+  ATUAL: (typeof window !== "undefined" && window.SAIMO_VERSAO) || "0.0.0",
+  ENDERECO: "https://api.github.com/repos/michellcosta/nx-connect/releases/latest",
   CHAVE: "saimo_versao_remota",
-  CHAVE_VISTO: "saimo_versao_visto_em",
+  INTERVALO: 24 * 60 * 60 * 1000,
   nova: null,
+  _iniciado: false,
   maior: function maior(a, b) {
-    var pa = String(a || "").split(".").map(function (n) {
+    var pa = String(a || "").replace(/^v/i, "").split(".").map(function (n) {
       return parseInt(n, 10) || 0;
     });
-    var pb = String(b || "").split(".").map(function (n) {
+    var pb = String(b || "").replace(/^v/i, "").split(".").map(function (n) {
       return parseInt(n, 10) || 0;
     });
     for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
@@ -467,16 +469,83 @@ var SaimoVersao = {
     }
     return 0;
   },
-  marcarVisto: function marcarVisto() {
+  _lerCache: function _lerCache() {
     try {
-      localStorage.setItem(this.CHAVE_VISTO, String(Date.now()));
+      return JSON.parse(localStorage.getItem(this.CHAVE) || "null");
     } catch (e) {
-      if (window.SaimoDiagnostico) SaimoDiagnostico.logEvento("armazenamento_erro", "eventos_visto: " + ((e && e.message) || ""));
+      return null;
     }
   },
-  mostrarSeNovo: function mostrarSeNovo() {},
+  _guardar: function _guardar(dados) {
+    try {
+      localStorage.setItem(this.CHAVE, JSON.stringify(dados));
+    } catch (e) {}
+  },
+  _aplicar: function _aplicar(dados) {
+    this.nova = dados && dados.versao && this.maior(dados.versao, this.ATUAL) > 0 ? dados : null;
+    this.mostrarSeNovo();
+  },
+  mostrarSeNovo: function mostrarSeNovo() {
+    var home = document.getElementById("screen-home");
+    var antigo = document.getElementById("aviso-versao");
+    if (antigo && antigo.parentNode) antigo.parentNode.removeChild(antigo);
+    if (!this.nova || !home) return;
+    var el = document.createElement("div");
+    el.id = "aviso-versao";
+    el.className = "aviso-versao";
+    var t = document.createElement("div");
+    t.className = "aviso-versao-titulo";
+    t.textContent = "NX Connect " + this.nova.versao + " disponível";
+    var s = document.createElement("div");
+    s.className = "aviso-versao-sub";
+    s.textContent = "Você está na " + this.ATUAL + ". Atualize pelo Dev Manager ou Homebrew Channel.";
+    el.appendChild(t);
+    el.appendChild(s);
+    home.appendChild(el);
+    void el.offsetWidth;
+    el.classList.add("visivel");
+    setTimeout(function () {
+      el.classList.remove("visivel");
+      setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 400);
+    }, 12000);
+  },
   verificar: function verificar() {
-    return Promise.resolve();
+    var self = this;
+    if (this._iniciado) return Promise.resolve();
+    this._iniciado = true;
+    var cache = this._lerCache();
+    if (cache && cache.ts && Date.now() - cache.ts < this.INTERVALO) {
+      this._aplicar(cache);
+      return Promise.resolve();
+    }
+    return new Promise(function (resolve) {
+      try {
+        var x = new XMLHttpRequest();
+        x.open("GET", self.ENDERECO, true);
+        x.timeout = 8000;
+        x.setRequestHeader("Accept", "application/vnd.github+json");
+        x.onload = function () {
+          try {
+            var r = JSON.parse(x.responseText);
+            var tag = String(r && r.tag_name || "").replace(/^v/i, "");
+            if (x.status === 200 && /^\d+(\.\d+)*$/.test(tag)) {
+              var dados = { ts: Date.now(), versao: tag, url: r.html_url || "" };
+              self._guardar(dados);
+              self._aplicar(dados);
+            }
+          } catch (e) {}
+          resolve();
+        };
+        x.onerror = x.ontimeout = function () {
+          resolve();
+        };
+        x.send();
+      } catch (e) {
+        resolve();
+      }
+    });
   }
 };
 window.SaimoVersao = SaimoVersao;

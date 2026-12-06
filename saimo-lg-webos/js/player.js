@@ -589,6 +589,8 @@ var SaimoPlayer = /*#__PURE__*/function () {
         cfgHls.licenseXhrSetup = encaminharHls;
       }
       this.hls = new Hls(cfgHls);
+      this._midiaRecuperadaEm = 0;
+      this._codecTrocadoEm = 0;
       this.hls.loadSource(streamUrl);
       this.hls.attachMedia(this.video);
       this.hls.on(Hls.Events.MANIFEST_PARSED, onMediaReady);
@@ -612,8 +614,23 @@ var SaimoPlayer = /*#__PURE__*/function () {
           }
           _this3.lidarFalha("Falha na rede");
         } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          /* Sequência recomendada pelo hls.js: 1º erro → recoverMediaError;
+             se voltar em até 3 s → swapAudioCodec + recoverMediaError; se
+             voltar de novo → desiste e passa para o fluxo normal de falha
+             (antes ficava recuperando em laço com áudio incompatível). */
+          var agoraMidia = Date.now();
           try {
-            _this3.hls.recoverMediaError();
+            if (!_this3._midiaRecuperadaEm || agoraMidia - _this3._midiaRecuperadaEm > 3000) {
+              _this3._midiaRecuperadaEm = agoraMidia;
+              _this3.hls.recoverMediaError();
+            } else if (!_this3._codecTrocadoEm || agoraMidia - _this3._codecTrocadoEm > 3000) {
+              _this3._codecTrocadoEm = agoraMidia;
+              if (window.SaimoDiagnostico) SaimoDiagnostico.linha("hls · trocando codec de áudio");
+              _this3.hls.swapAudioCodec();
+              _this3.hls.recoverMediaError();
+            } else {
+              _this3.lidarFalha("Codec de mídia incompatível");
+            }
           } catch (e) {
             _this3.lidarFalha("Codec de mídia incompatível");
           }
