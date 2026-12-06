@@ -15994,7 +15994,19 @@ document.addEventListener("DOMContentLoaded", function () {
     return out;
   }
   /* Capas que o acervo ainda não tinha prontas: busca no TMDB (como a TV faz) e responde com o que chegou em até 4 s. */
-  function completarCapasPonte(lista, fim) {
+  function capaMultiTmdb(titulo) {
+    var q = SaimoFicha.semAno ? SaimoFicha.semAno(titulo) : titulo;
+    if (!q || !SaimoFicha.pedir || !SaimoFicha.urlTmdb) return Promise.resolve("");
+    return SaimoFicha.pedir(SaimoFicha.urlTmdb("/search/multi", "language=en-US&query=" + encodeURIComponent(q))).then(function (j) {
+      var l = j && j.results || [];
+      var i;
+      for (i = 0; i < l.length; i++) {
+        if (l[i] && l[i].poster_path && (l[i].media_type === "movie" || l[i].media_type === "tv")) return SaimoFicha.IMG + "w342" + l[i].poster_path;
+      }
+      return "";
+    });
+  }
+  function completarCapasPonte(lista, fim, espera) {
     var faltam = lista.filter(function (o) {
       return o && !o.capa && o.tipo !== "channel" && o.titulo;
     });
@@ -16006,7 +16018,7 @@ document.addEventListener("DOMContentLoaded", function () {
       feito = true;
       fim();
     }
-    var timer = setTimeout(terminar, 4000);
+    var timer = setTimeout(terminar, espera || 4000);
     faltam.forEach(function (o) {
       var ok = function ok(url) {
         if (url) o.capa = String(url);
@@ -16017,7 +16029,13 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       };
       try {
-        SaimoFicha.posterDe(o.titulo, o.tipo !== "movie").then(ok, function () {
+        var serie = o.tipo !== "movie";
+        /* titulo marcado com o tipo errado (filme infantil como serie) nao acha capa: tenta o outro tipo e a busca geral */
+        SaimoFicha.posterDe(o.titulo, serie).then(function (u) {
+          return u || SaimoFicha.posterDe(o.titulo, !serie);
+        }).then(function (u) {
+          return u || capaMultiTmdb(o.titulo);
+        }).then(ok, function () {
           ok("");
         });
       } catch (e) {
@@ -16109,7 +16127,7 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       completarCapasPonte(todos, function () {
         cb(null, { filas: filas });
-      });
+      }, 6000);
     }
     setTimeout(function () {
       fim([]);
