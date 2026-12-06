@@ -16289,6 +16289,19 @@ document.addEventListener("DOMContentLoaded", function () {
     SaimoPonte.responder("programa", programaParaPonte);
     SaimoPonte.responder("jogos", jogosParaPonte);
     SaimoPonte.responder("minhaLista", minhaListaParaPonte);
+    /* OK segurado no celular: abre o menu de opções, como o OK longo do controle da LG.
+       Responde abriu:false quando não há menu nesta tela; o celular manda um OK normal. */
+    SaimoPonte.responder("okLongo", function (args, cb) {
+      var abriu = false;
+      try {
+        if (window.SaimoContexto && SaimoContexto.podeOkLongo()) {
+          var antes = currentScreen;
+          SaimoContexto.abrir();
+          abriu = currentScreen !== antes;
+        }
+      } catch (e) {}
+      cb(null, { abriu: abriu });
+    });
   }
   document.addEventListener("webOSRelaunch", function () {
     executarOrdemExterna();
