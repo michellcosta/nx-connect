@@ -112,6 +112,10 @@ document.addEventListener("DOMContentLoaded", function () {
     var btnRadioNext = document.getElementById("radio-next");
     var btnRadioLista = document.getElementById("radio-lista");
     var btnRadioStop = document.getElementById("radio-stop");
+    var radioMiniLogo = document.getElementById("radio-mini-logo");
+    var radioMiniEstado = document.getElementById("radio-mini-estado");
+    var btnRadioTimer = document.getElementById("radio-timer");
+    var radiosAbasEl = document.getElementById("radios-abas");
     var eventsClock = document.getElementById("events-clock");
     var guideClock = document.getElementById("guide-clock");
     var radiosClock = document.getElementById("radios-clock");
@@ -2201,6 +2205,17 @@ document.addEventListener("DOMContentLoaded", function () {
     var eventsIndex = 0;
     var eventsData = [];
     var radiosIndex = 0;
+    var radiosLista = [];
+    var radiosAbas = [];
+    var radiosAbaIdx = 0;
+    var radiosRenderizadas = 0;
+    var radioContexto = null;
+    var radioTentativa = 0;
+    var radioAutoPulos = 0;
+    var radioTimeoutId = 0;
+    var radioTimerId = 0;
+    var radioTimerMin = 0;
+    var RADIO_BLOCO = 80;
     var radiosData = [];
     var radioAtual = null;
     var radioGuardada = null;
@@ -11792,10 +11807,11 @@ document.addEventListener("DOMContentLoaded", function () {
       nm.className = "mini-name";
       nm.textContent = r.name;
       card.appendChild(nm);
+      pintarEstrela(card, isFavorited(r.name));
       return card;
     }
     function botoesRadioMini() {
-      return [btnRadioPrev, btnRadioToggle, btnRadioNext, btnRadioLista, btnRadioStop].filter(Boolean);
+      return [btnRadioPrev, btnRadioToggle, btnRadioNext, btnRadioLista, btnRadioTimer, btnRadioStop].filter(Boolean);
     }
     function relogioDaTela() {
       if (currentScreen === "catalog") return catalogClock;
@@ -11829,6 +11845,14 @@ document.addEventListener("DOMContentLoaded", function () {
     function pintarRadioMini(pausada) {
       encaixarRadioMini();
       if (radioMiniNome) radioMiniNome.textContent = radioAtual ? radioAtual.name : "";
+      if (radioMiniLogo) {
+        if (radioAtual && radioAtual.logo) {
+          if (radioMiniLogo.getAttribute("src") !== radioAtual.logo) radioMiniLogo.src = radioAtual.logo;
+          radioMiniLogo.classList.remove("hidden");
+        } else {
+          radioMiniLogo.classList.add("hidden");
+        }
+      }
       if (!btnRadioToggle) return;
       var parado = !radioAtual;
       var emPausa = parado || pausada === true || pausada !== false && (!radioAudio || radioAudio.paused);
@@ -11841,6 +11865,8 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     function silenciarRadio() {
       radioAtual = null;
+      clearTimeout(radioTimeoutId);
+      estadoRadio("");
       if (radioAudio) {
         radioAudio.pause();
         radioAudio.removeAttribute("src");
@@ -11901,7 +11927,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function ativarRadioMini() {
       var btns = botoesRadioMini();
       var btn = btns[radioMiniIndex];
-      if (btn === btnRadioPrev) radioVizinha(-1);else if (btn === btnRadioNext) radioVizinha(1);else if (btn === btnRadioToggle) alternarRadio();else if (btn === btnRadioLista) openRadiosCard();else if (btn === btnRadioStop) pararRadio();
+      if (btn === btnRadioPrev) radioVizinha(-1);else if (btn === btnRadioNext) radioVizinha(1);else if (btn === btnRadioToggle) alternarRadio();else if (btn === btnRadioLista) openRadiosCard();else if (btn === btnRadioTimer) alternarTimerRadio();else if (btn === btnRadioStop) pararRadio();
     }
     function navegarRadioMini(e, code) {
       var btns = botoesRadioMini();
@@ -11983,7 +12009,7 @@ document.addEventListener("DOMContentLoaded", function () {
               _context30.n = 1;
               return SaimoExtra.radios();
             case 1:
-              radiosData = _context30.v;
+              radiosData = radiosVivas(_context30.v);
             case 2:
               montarTecladoRadios();
               if (currentScreen !== "radiobusca") radiosBuscaVolta = currentScreen;
@@ -12031,13 +12057,15 @@ document.addEventListener("DOMContentLoaded", function () {
               _context31.n = 1;
               return SaimoExtra.radios();
             case 1:
-              radiosData = _context31.v;
-              radiosGrid.innerHTML = "";
-              radiosData.forEach(function (r) {
-                return radiosGrid.appendChild(cardRadio(r));
-              });
-              radiosIndex = 0;
-              if (radiosGrid.children[0]) setFocus(radiosGrid.children[0]);else setFocus(btnRadiosBack);
+              radiosData = radiosVivas(_context31.v);
+              radiosAbas = window.SaimoRadio ? SaimoRadio.abas(radiosData, ehRadioFav) : ["Todas"];
+              radiosAbaIdx = Math.max(radiosAbas.indexOf("Recentes"), radiosAbas.indexOf("Favoritas"), radiosAbas.indexOf("Todas"));
+              if (radiosAbas.indexOf("Recentes") >= 0) radiosAbaIdx = radiosAbas.indexOf("Recentes");
+              else if (radiosAbas.indexOf("Favoritas") >= 0) radiosAbaIdx = radiosAbas.indexOf("Favoritas");
+              else radiosAbaIdx = Math.max(0, radiosAbas.indexOf("Todas"));
+              pintarAbasRadios();
+              aplicarAbaRadios(radiosAbaIdx);
+              if (radiosGrid.children[0]) setFocus(radiosGrid.children[0]);else setFocus(radiosAbasEl.children[radiosAbaIdx] || btnRadiosBack);
             case 2:
               return _context31.a(2);
           }
@@ -12045,15 +12073,124 @@ document.addEventListener("DOMContentLoaded", function () {
       }));
       return _openRadios.apply(this, arguments);
     }
-    function playRadio(r) {
+    function favoritarRadioFocada() {
+      var focoEmCard = currentFocusedElement && currentFocusedElement.parentNode === radiosGrid;
+      var rFav = focoEmCard ? radiosLista[radiosIndex] : null;
+      if (!rFav) return;
+      toggleFavorite(rFav);
+      var cardFav = radiosGrid.children[radiosIndex];
+      if (radiosAbas[radiosAbaIdx] === "Favoritas") {
+        radiosAbas = SaimoRadio.abas(radiosData, ehRadioFav);
+        radiosAbaIdx = radiosAbas.indexOf("Favoritas") < 0 ? Math.max(0, radiosAbas.indexOf("Todas")) : radiosAbas.indexOf("Favoritas");
+        pintarAbasRadios();
+        aplicarAbaRadios(radiosAbaIdx);
+        radiosIndex = Math.min(radiosIndex, Math.max(0, radiosLista.length - 1));
+        if (radiosGrid.children[radiosIndex] && radiosLista.length) setFocus(radiosGrid.children[radiosIndex]);else setFocus(radiosAbasEl.children[radiosAbaIdx]);
+      } else if (cardFav) {
+        pintarEstrela(cardFav, isFavorited(rFav.name));
+        var nomesAbas = SaimoRadio.abas(radiosData, ehRadioFav);
+        if (nomesAbas.join("|") !== radiosAbas.join("|")) {
+          var atual = radiosAbas[radiosAbaIdx];
+          radiosAbas = nomesAbas;
+          radiosAbaIdx = Math.max(0, radiosAbas.indexOf(atual));
+          pintarAbasRadios();
+        }
+      }
+    }
+    function radiosVivas(lista) {
+      return window.SaimoRadio ? SaimoRadio.vivas(lista) : lista;
+    }
+    function ehRadioFav(r) {
+      return isFavorited(r.name);
+    }
+    function pintarAbasRadios() {
+      if (!radiosAbasEl) return;
+      radiosAbasEl.innerHTML = "";
+      radiosAbas.forEach(function (nome, idx) {
+        var tab = document.createElement("div");
+        tab.className = "cat-tab" + (idx === radiosAbaIdx ? " active" : "");
+        tab.textContent = nome;
+        tab.addEventListener("click", function () {
+          aplicarAbaRadios(idx);
+        });
+        radiosAbasEl.appendChild(tab);
+      });
+    }
+    function aplicarAbaRadios(idx) {
+      radiosAbaIdx = Math.max(0, Math.min(idx, radiosAbas.length - 1));
+      var nome = radiosAbas[radiosAbaIdx] || "Todas";
+      radiosLista = window.SaimoRadio ? SaimoRadio.daAba(radiosData, nome, ehRadioFav) : radiosData;
+      var tabs = radiosAbasEl ? radiosAbasEl.children : [];
+      for (var t = 0; t < tabs.length; t++) tabs[t].classList.toggle("active", t === radiosAbaIdx);
+      if (tabs[radiosAbaIdx] && radiosAbasEl) radiosAbasEl.scrollLeft = Math.max(0, tabs[radiosAbaIdx].offsetLeft - 200);
+      radiosGrid.innerHTML = "";
+      radiosRenderizadas = 0;
+      radiosIndex = 0;
+      renderMaisRadios();
+      if (!radiosLista.length) {
+        var vazio = document.createElement("div");
+        vazio.className = "event-meta";
+        vazio.textContent = nome === "Favoritas" ? "Nenhuma rádio favorita. Use o botão amarelo numa rádio." : "Nenhuma rádio aqui.";
+        radiosGrid.appendChild(vazio);
+      }
+    }
+    function renderMaisRadios() {
+      var fim = Math.min(radiosLista.length, radiosRenderizadas + RADIO_BLOCO);
+      for (var i = radiosRenderizadas; i < fim; i++) radiosGrid.appendChild(cardRadio(radiosLista[i]));
+      radiosRenderizadas = fim;
+    }
+    function estadoRadio(txt, erro) {
+      if (!radioMiniEstado) return;
+      if (!txt) {
+        radioMiniEstado.classList.add("hidden");
+        radioMiniEstado.textContent = "";
+        return;
+      }
+      radioMiniEstado.textContent = txt;
+      radioMiniEstado.classList.toggle("erro", !!erro);
+      radioMiniEstado.classList.remove("hidden");
+    }
+    function iniciarRadio(r) {
+      clearTimeout(radioTimeoutId);
+      radioAudio.src = r.url;
+      radioAudio.play().catch(function () {});
+      radioTimeoutId = setTimeout(radioFalhou, 12000);
+    }
+    function playRadio(r, ctx) {
       if (!radioAudio || !r) return;
       player.stop();
       radioAtual = r;
-      radioAudio.src = r.url;
-      radioAudio.play().catch(function () {});
+      if (ctx) radioContexto = ctx;
+      radioTentativa = 0;
+      estadoRadio("Conectando…");
+      if (window.SaimoRadio) SaimoRadio.tocou(r);
+      iniciarRadio(r);
       if (radioMini) radioMini.classList.remove("hidden");
       encaixarRadioMini();
       pintarRadioMini(false);
+    }
+    function radioFalhou() {
+      clearTimeout(radioTimeoutId);
+      if (!radioAtual) return;
+      if (radioTentativa < 1) {
+        radioTentativa++;
+        estadoRadio("Reconectando…");
+        radioTimeoutId = setTimeout(function () {
+          if (radioAtual) iniciarRadio(radioAtual);
+        }, 1500);
+        return;
+      }
+      if (window.SaimoRadio) SaimoRadio.falhou(radioAtual);
+      if (radioAutoPulos < 4) {
+        radioAutoPulos++;
+        estadoRadio("Sem sinal · próxima", true);
+        radioTimeoutId = setTimeout(function () {
+          if (radioAtual) radioVizinha(1, true);
+        }, 1800);
+      } else {
+        radioAutoPulos = 0;
+        estadoRadio("Sem sinal · escolha outra", true);
+      }
     }
     function alternarRadio() {
       if (!radioAudio || !radioAtual) return;
@@ -12065,9 +12202,26 @@ document.addEventListener("DOMContentLoaded", function () {
         pintarRadioMini(true);
       }
     }
+    function alternarTimerRadio() {
+      var passos = [0, 15, 30, 60];
+      radioTimerMin = passos[(passos.indexOf(radioTimerMin) + 1) % passos.length];
+      clearTimeout(radioTimerId);
+      if (btnRadioTimer) btnRadioTimer.textContent = radioTimerMin ? radioTimerMin + " min" : "⏲";
+      if (radioTimerMin) {
+        radioTimerId = setTimeout(function () {
+          radioTimerMin = 0;
+          if (btnRadioTimer) btnRadioTimer.textContent = "⏲";
+          pararRadio();
+        }, radioTimerMin * 60000);
+      }
+      mostrarAvisoLembrete("RÁDIO", radioTimerMin ? "Desliga em " + radioTimerMin + " min" : "Timer desligado", "", "", 2500);
+    }
     function pararRadio() {
       var estava = radioMiniAtivo;
       radioGuardada = null;
+      clearTimeout(radioTimerId);
+      radioTimerMin = 0;
+      if (btnRadioTimer) btnRadioTimer.textContent = "⏲";
       silenciarRadio();
       if (estava) sairRadioMini();
     }
@@ -12078,15 +12232,27 @@ document.addEventListener("DOMContentLoaded", function () {
       playRadio(guardada.radio);
       if (!guardada.tocando) alternarRadio();
     }
-    function radioVizinha(delta) {
-      if (!radiosData.length || !radioAtual) return;
+    function radioVizinha(delta, auto) {
+      var todas = radiosData.length ? radiosData : radiosVivas(window.SaimoExtra && SaimoExtra.radiosCache || []);
+      var lista = radioContexto && radioContexto.length ? radioContexto : todas;
+      if (!lista.length || !radioAtual) return;
+      if (!auto) radioAutoPulos = 0;
       var i = 0;
-      for (; i < radiosData.length; i++) {
-        if (radiosData[i].name === radioAtual.name && radiosData[i].url === radioAtual.url) break;
+      for (; i < lista.length; i++) {
+        if (lista[i].name === radioAtual.name && lista[i].url === radioAtual.url) break;
       }
-      if (i >= radiosData.length) i = 0;
-      var n = radiosData.length;
-      playRadio(radiosData[(i + delta + n) % n]);
+      if (i >= lista.length) {
+        lista = todas;
+        i = 0;
+      }
+      var n = lista.length;
+      for (var passo = 1; passo <= n; passo++) {
+        var cand = lista[((i + delta * passo) % n + n) % n];
+        if (!window.SaimoRadio || !SaimoRadio.morta(cand)) {
+          playRadio(cand);
+          return;
+        }
+      }
     }
     function openRadiosCard() {
       return _openRadiosCard.apply(this, arguments);
@@ -12104,7 +12270,7 @@ document.addEventListener("DOMContentLoaded", function () {
               _context32.n = 1;
               return SaimoExtra.radios();
             case 1:
-              radiosData = _context32.v;
+              radiosData = radiosVivas(_context32.v);
             case 2:
               radioCardVolta = currentScreen === "radioscard" ? radioCardVolta : currentScreen;
               currentScreen = "radioscard";
@@ -13559,7 +13725,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       if (code === 405) {
         e.preventDefault();
-        if (currentScreen === "catalog" && catalogZone === "grid" && activeItemList[gridIndex]) toggleFavorite(activeItemList[gridIndex]);else if (currentScreen === "info" && infoItem) toggleFavorite(infoItem);else if (currentScreen === "series" && currentSeriesItem) toggleFavorite(currentSeriesItem);else if (currentScreen === "player" && playingVodItem) toggleFavorite(playingVodItem);else if (currentScreen === "player" && player.currentChannel) toggleFavorite(player.currentChannel);else if (currentScreen === "home") {
+        if (currentScreen === "radios") favoritarRadioFocada();else if (currentScreen === "catalog" && catalogZone === "grid" && activeItemList[gridIndex]) toggleFavorite(activeItemList[gridIndex]);else if (currentScreen === "info" && infoItem) toggleFavorite(infoItem);else if (currentScreen === "series" && currentSeriesItem) toggleFavorite(currentSeriesItem);else if (currentScreen === "player" && playingVodItem) toggleFavorite(playingVodItem);else if (currentScreen === "player" && player.currentChannel) toggleFavorite(player.currentChannel);else if (currentScreen === "home") {
           var alvo = homeZone === "hero" ? homeHeroItem : homeItem();
           if (alvo) toggleFavorite(alvo);
         } else if (currentScreen === "browse") {
@@ -13633,7 +13799,7 @@ document.addEventListener("DOMContentLoaded", function () {
           setFocus(radiosCardGrid.children[radiosCardIndex]);
         } else if (code === 13) {
           e.preventDefault();
-          playRadio(radiosData[radiosCardIndex]);
+          playRadio(radiosData[radiosCardIndex], radiosData);
           closeRadiosCard();
         }
         return;
@@ -14268,19 +14434,35 @@ document.addEventListener("DOMContentLoaded", function () {
           } else if (code === 39 && radioAtual) {
             e.preventDefault();
             entrarRadioMini();
-          } else if (code === 40 && radiosGrid.children.length) {
+          } else if (code === 40 && radiosAbasEl && radiosAbasEl.children[radiosAbaIdx]) {
             e.preventDefault();
-            radiosIndex = 0;
-            setFocus(radiosGrid.children[0]);
+            setFocus(radiosAbasEl.children[radiosAbaIdx]);
           } else if (code === 13) {
             e.preventDefault();
             openRadiosBusca();
           }
           return;
         }
-        if (currentFocusedElement === btnRadiosBack && code === 39) {
+        if (currentFocusedElement === btnRadiosBack && (code === 39 || code === 40)) {
           e.preventDefault();
-          setFocus(btnRadiosBusca);
+          if (code === 39) setFocus(btnRadiosBusca);else if (radiosAbasEl && radiosAbasEl.children[radiosAbaIdx]) setFocus(radiosAbasEl.children[radiosAbaIdx]);
+          return;
+        }
+        if (currentFocusedElement && currentFocusedElement.parentNode === radiosAbasEl) {
+          if (code === 37 && radiosAbaIdx > 0 || code === 39 && radiosAbaIdx < radiosAbas.length - 1) {
+            e.preventDefault();
+            aplicarAbaRadios(radiosAbaIdx + (code === 39 ? 1 : -1));
+            setFocus(radiosAbasEl.children[radiosAbaIdx]);
+          } else if (code === 38) {
+            e.preventDefault();
+            setFocus(btnRadiosBack);
+          } else if (code === 40) {
+            e.preventDefault();
+            if (radiosGrid.children[0] && radiosLista.length) {
+              radiosIndex = 0;
+              setFocus(radiosGrid.children[0]);
+            }
+          }
           return;
         }
         var _cols2 = 4;
@@ -14288,23 +14470,25 @@ document.addEventListener("DOMContentLoaded", function () {
           e.preventDefault();
           radiosIndex--;
           setFocus(radiosGrid.children[radiosIndex]);
-        } else if (code === 39 && radiosIndex < radiosData.length - 1) {
+        } else if (code === 39 && radiosIndex < radiosLista.length - 1) {
           e.preventDefault();
           radiosIndex++;
+          if (radiosIndex >= radiosGrid.children.length) renderMaisRadios();
           setFocus(radiosGrid.children[radiosIndex]);
         } else if (code === 38) {
           e.preventDefault();
           if (radiosIndex - _cols2 >= 0) {
             radiosIndex -= _cols2;
             setFocus(radiosGrid.children[radiosIndex]);
-          } else setFocus(btnRadiosBack);
-        } else if (code === 40 && radiosIndex + _cols2 < radiosData.length) {
+          } else if (radiosAbasEl && radiosAbasEl.children[radiosAbaIdx]) setFocus(radiosAbasEl.children[radiosAbaIdx]);else setFocus(btnRadiosBack);
+        } else if (code === 40 && radiosIndex + _cols2 < radiosLista.length) {
           e.preventDefault();
           radiosIndex += _cols2;
+          while (radiosIndex >= radiosGrid.children.length) renderMaisRadios();
           setFocus(radiosGrid.children[radiosIndex]);
         } else if (code === 13) {
           e.preventDefault();
-          if (currentFocusedElement === btnRadiosBack) returnToHome();else playRadio(radiosData[radiosIndex]);
+          if (currentFocusedElement === btnRadiosBack) returnToHome();else if (radiosLista[radiosIndex]) playRadio(radiosLista[radiosIndex], radiosLista);
         }
         return;
       }
@@ -15173,9 +15357,30 @@ document.addEventListener("DOMContentLoaded", function () {
       return openRadiosCard();
     });
     if (btnRadioStop) btnRadioStop.addEventListener("click", pararRadio);
+    if (btnRadioTimer) btnRadioTimer.addEventListener("click", alternarTimerRadio);
     if (radioAudio) {
       radioAudio.addEventListener("playing", function () {
-        if (radioAtual) pintarRadioMini(false);
+        if (!radioAtual) return;
+        clearTimeout(radioTimeoutId);
+        radioAutoPulos = 0;
+        radioTentativa = 0;
+        if (window.SaimoRadio) SaimoRadio.funcionou(radioAtual);
+        estadoRadio("");
+        pintarRadioMini(false);
+      });
+      radioAudio.addEventListener("error", function () {
+        if (radioAtual) radioFalhou();
+      });
+      ["waiting", "stalled"].forEach(function (nomeEv) {
+        radioAudio.addEventListener(nomeEv, function () {
+          if (!radioAtual || radioAudio.paused) return;
+          estadoRadio("Carregando…");
+          clearTimeout(radioTimeoutId);
+          radioTimeoutId = setTimeout(radioFalhou, 15000);
+        });
+      });
+      if (radioMiniLogo) radioMiniLogo.addEventListener("error", function () {
+        radioMiniLogo.classList.add("hidden");
       });
       radioAudio.addEventListener("pause", function () {
         if (radioAtual) pintarRadioMini(true);
@@ -15629,6 +15834,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (window.SaimoPonte) SaimoPonte.conectar(String(ordem.url || ""), String(ordem.token || ""));
         return;
       }
+      if (ordemRadio(ordem)) return;
       if (ordemPlayer(ordem)) return;
       if (ordem.acao === "abrirCanal" && ordem.nome) {
         var tentarCanal = function tentarCanal(vez) {
@@ -15734,6 +15940,16 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       }
       e.tocando = t;
+    }
+    if (radioAtual) {
+      e.radio = {
+        nome: radioAtual.name,
+        logo: radioAtual.logo || "",
+        tocando: !!(radioAudio && !radioAudio.paused),
+        estado: radioMiniEstado && !radioMiniEstado.classList.contains("hidden") ? radioMiniEstado.textContent : "",
+        timer: radioTimerMin,
+        fav: isFavorited(radioAtual.name)
+      };
     }
     return e;
   }
@@ -16530,6 +16746,62 @@ document.addEventListener("DOMContentLoaded", function () {
       cb(null, { continuar: cont, continuarLista: contLista, favoritos: getFavorites().slice(0, 60), itens: favs });
     });
   }
+  function radioPorNome(nome) {
+    var lista = window.SaimoExtra && SaimoExtra.radiosCache || [];
+    for (var i = 0; i < lista.length; i++) {
+      if (lista[i].name === nome) return lista[i];
+    }
+    return null;
+  }
+  function radiosParaPonte(args, cb) {
+    SaimoExtra.radios().then(function (todas) {
+      var vivas = radiosVivas(todas);
+      var abas = SaimoRadio.abas(vivas, ehRadioFav);
+      var aba = String(args && args.aba || "");
+      if (abas.indexOf(aba) < 0) aba = abas.indexOf("Recentes") >= 0 ? "Recentes" : abas.indexOf("Favoritas") >= 0 ? "Favoritas" : "Todas";
+      var q = String(args && args.q || "").trim();
+      var itens = q ? rankearParaPonte(vivas, "name", q, 80) : SaimoRadio.daAba(vivas, aba, ehRadioFav).slice(0, 250);
+      cb(null, {
+        abas: abas,
+        aba: q ? "" : aba,
+        itens: itens.map(function (r) {
+          return { nome: r.name, logo: r.logo || "", estilo: SaimoRadio.estilo(r.name), fav: isFavorited(r.name) };
+        })
+      });
+    }, function () {
+      cb("rádios indisponíveis");
+    });
+  }
+  function ordemRadio(ordem) {
+    var ao = ordem.acao;
+    if (ao === "radioTocar") {
+      var r = radioPorNome(String(ordem.nome || ""));
+      if (r) playRadio(r, radioContexto || radiosData);
+      return true;
+    }
+    if (ao === "radioAlternar") {
+      alternarRadio();
+      return true;
+    }
+    if (ao === "radioProx" || ao === "radioAnt") {
+      radioVizinha(ao === "radioProx" ? 1 : -1);
+      return true;
+    }
+    if (ao === "radioParar") {
+      pararRadio();
+      return true;
+    }
+    if (ao === "radioTimer") {
+      if (radioAtual) alternarTimerRadio();
+      return true;
+    }
+    if (ao === "radioFavoritar") {
+      var rf = radioPorNome(String(ordem.nome || "")) || radioAtual;
+      if (rf) toggleFavorite(rf);
+      return true;
+    }
+    return false;
+  }
   if (window.SaimoPonte) {
     SaimoPonte.definirEstado(estadoPonte);
     SaimoPonte.definirExecutor(executarOrdem);
@@ -16549,6 +16821,7 @@ document.addEventListener("DOMContentLoaded", function () {
     SaimoPonte.responder("programa", programaParaPonte);
     SaimoPonte.responder("jogos", jogosParaPonte);
     SaimoPonte.responder("minhaLista", minhaListaParaPonte);
+    SaimoPonte.responder("radios", radiosParaPonte);
     /* OK segurado no celular: abre o menu de opções, como o OK longo do controle da LG.
        Responde abriu:false quando não há menu nesta tela; o celular manda um OK normal. */
     SaimoPonte.responder("okLongo", function (args, cb) {

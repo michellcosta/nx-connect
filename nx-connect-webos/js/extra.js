@@ -394,6 +394,13 @@ var SaimoExtra = {
     if (s.indexOf("mix fm") >= 0) return "mix";
     return "";
   },
+  /* Links da lista às vezes vêm com lixo de HTML colado (...%22%3E%3C/audio%3E) ou espaços. */
+  limparUrlRadio: function limparUrlRadio(u) {
+    var s = String(u || "").trim();
+    var corte = s.search(/["'<>\s]|%22|%27|%3C|%3E/i);
+    if (corte > 0) s = s.slice(0, corte);
+    return s;
+  },
   radios: function radios() {
     var _this6 = this;
     return _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee4() {
@@ -420,7 +427,7 @@ var SaimoExtra = {
               lista.push({
                 type: "radio",
                 name: parts[0].trim(),
-                url: parts[1].trim(),
+                url: _this6.limparUrlRadio(parts[1]),
                 logo: _this6.capaBoa(parts[2] || "")
               });
             });

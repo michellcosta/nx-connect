@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0, user-scalable=no">
   <title>NX Connect</title>
   <link rel="icon" type="image/png" href="icon.png">
-  <link rel="stylesheet" href="css/style.css?v=xt166">
+  <link rel="stylesheet" href="css/style.css?v=xt169">
 </head>
 <body>
 
@@ -67,7 +67,8 @@
                 <path d="M18 7 L13 12 l5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </button>
-            <div id="radio-mini-nome" class="radio-mini-nome"></div>
+            <img id="radio-mini-logo" class="radio-mini-logo hidden" alt="">
+            <div class="radio-mini-texto"><div id="radio-mini-nome" class="radio-mini-nome"></div><div id="radio-mini-estado" class="radio-mini-estado hidden"></div></div>
             <button type="button" id="radio-toggle" class="radio-mini-btn radio-play" aria-label="Pausar"></button>
             <button type="button" id="radio-next" class="radio-mini-btn" aria-label="Próxima rádio">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -76,6 +77,7 @@
               </svg>
             </button>
             <button type="button" id="radio-lista" class="radio-mini-btn" aria-label="Escolher rádio">≡</button>
+            <button type="button" id="radio-timer" class="radio-mini-btn" aria-label="Timer para dormir">⏲</button>
             <button type="button" id="radio-stop" class="radio-mini-btn" aria-label="Parar">■</button>
           </div>
           <div id="home-clock" class="clock">--:--</div>
@@ -353,6 +355,7 @@
         <div id="radios-clock" class="clock">--:--</div>
       </div>
     </header>
+    <div id="radios-abas" class="categories-bar radios-abas"></div>
     <div id="radios-grid" class="radios-grid"></div>
     <audio id="radio-audio" preload="none"></audio>
   </div>
@@ -771,7 +774,7 @@
   <script src="js/contexto.js"></script>
   <script src="js/fontes.js?v=xt61"></script>
   <script src="js/api.js?v=xt130"></script>
-  <script src="js/extra.js?v=xt137"></script>
+  <script src="js/extra.js?v=xt138"></script>
   <script src="js/epg.js?v=xt129"></script>
   <script src="js/ficha.js?v=xt157"></script>
   <script src="js/generos-ondemand.js?v=xt56"></script>
@@ -791,7 +794,8 @@
   <script src="js/player.js?v=xt161"></script>
   <script src="js/jogos-espn.js?v=xt136"></script>
   <script src="js/novelinhas.js?v=xt1"></script>
+  <script src="js/radio.js?v=1"></script>
   <script src="js/ponte.js?v=1"></script>
-  <script src="js/app.js?v=xt212"></script>
+  <script src="js/app.js?v=xt219"></script>
 </body>
 </html>

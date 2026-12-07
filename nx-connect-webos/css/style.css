@@ -6393,3 +6393,57 @@ body {
   font-size: 20px;
   color: #cbd5e1;
 }
+
+/* Rádios: abas, mini-player com logo e estado */
+.radios-abas {
+  height: 72px;
+  padding: 8px 80px;
+  flex-shrink: 0;
+  margin-bottom: 14px;
+  background: transparent;
+  overflow: hidden;
+}
+
+.radio-mini-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #1c2740;
+  flex-shrink: 0;
+}
+
+.radio-mini-texto {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.radio-mini-estado {
+  font-size: 18px;
+  font-weight: 700;
+  color: #fbbf24;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.radio-mini-estado.erro {
+  color: #f87171;
+}
+
+.radio-card {
+  position: relative;
+}
+
+.radios-grid,
+#radios-card-grid {
+  align-content: start;
+}
+
+.radio-mini-btn#radio-timer {
+  width: auto;
+  min-width: 52px;
+  padding: 0 12px;
+  font-size: 20px;
+}
