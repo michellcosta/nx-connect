@@ -866,16 +866,41 @@ var SaimoFicha = {
   lancamentosEm: 0,
   lancamentosFilmes: function lancamentosFilmes() {
     var self = this;
-    if (this.lancamentosCache && Date.now() - this.lancamentosEm < 6 * 3600 * 1000) {
+    var SEIS_H = 6 * 3600 * 1000;
+    if (this.lancamentosCache && Date.now() - this.lancamentosEm < SEIS_H) {
       return Promise.resolve(this.lancamentosCache);
     }
+    /* Lista salva da última abertura: a home usa na hora e a rede só atualiza para a próxima.
+       Sem lista salva (primeira abertura) espera no máximo 3 s em vez de até 12 s. */
+    if (!this._lancBuscando) {
+      var salvo = null;
+      try {
+        salvo = JSON.parse(localStorage.getItem("nx_lancamentos") || "null");
+      } catch (e) {}
+      if (salvo && salvo.lista && salvo.lista.length) {
+        this.lancamentosCache = salvo.lista;
+        this.lancamentosEm = salvo.em || 0;
+        if (Date.now() - this.lancamentosEm >= SEIS_H) this.buscarLancamentos();
+        return Promise.resolve(salvo.lista);
+      }
+      return Promise.race([this.buscarLancamentos(), new Promise(function (r) {
+        setTimeout(function () {
+          r([]);
+        }, 3000);
+      })]);
+    }
+    return this._lancBuscando;
+  },
+  buscarLancamentos: function buscarLancamentos() {
+    var self = this;
+    if (this._lancBuscando) return this._lancBuscando;
     var qs = "language=pt-BR&page=1";
     var urls = [
       this.urlTmdb("/movie/now_playing", qs + "&region=BR"),
       this.urlTmdb("/movie/upcoming", qs + "&region=BR"),
       this.urlTmdb("/trending/movie/week", qs)
     ];
-    return Promise.all(urls.map(function (u) {
+    this._lancBuscando = Promise.all(urls.map(function (u) {
       return self.pedir(u);
     })).then(function (resps) {
       var seen = {};
@@ -898,12 +923,19 @@ var SaimoFicha = {
           });
         });
       });
+      self._lancBuscando = null;
+      if (!out.length) return self.lancamentosCache || [];
       self.lancamentosCache = out;
       self.lancamentosEm = Date.now();
+      try {
+        localStorage.setItem("nx_lancamentos", JSON.stringify({ em: self.lancamentosEm, lista: out }));
+      } catch (e) {}
       return out;
     }).catch(function () {
+      self._lancBuscando = null;
       return self.lancamentosCache || [];
     });
+    return this._lancBuscando;
   },
   classificacaoBR: function classificacaoBR(json, isSeries) {
     if (isSeries) {

@@ -692,14 +692,10 @@ document.addEventListener("DOMContentLoaded", function () {
       if (jogosHojeDia > 0) return;
       SaimoExtra.jogos(liveChannels()).then(function (jogos) {
         var hoje = window.SaimoExtra && SaimoExtra.jogosDeHoje ? SaimoExtra.jogosDeHoje(jogos) : [];
-        paintHook(hoje);
         if (currentScreen === "jogoshoje") renderJogosHoje();
-        if (window.SaimoJogosEspn && SaimoJogosEspn.enriquecerLista) {
-          SaimoJogosEspn.enriquecerLista(hoje).then(function () {
-            paintHook(hoje);
-            if (currentScreen === "jogoshoje") renderJogosHoje();
-          });
-        }
+        paintHookEnriquecido(hoje, function () {
+          if (currentScreen === "jogoshoje") renderJogosHoje();
+        });
       }).catch(function () {});
     }
     function agendarRefreshJogos() {
@@ -3137,7 +3133,8 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     function aplicarFichaHero(item, f) {
       if (!f || !mesmoTituloHero(homeHeroItem, item)) return;
-      if (f.sinopse && homeSpotOverview) homeSpotOverview.textContent = f.sinopse;
+      guardarHeroSalvo(item, f);
+      if (f.sinopse && homeSpotOverview && homeSpotOverview.textContent !== f.sinopse) homeSpotOverview.textContent = f.sinopse;
       var chips = [];
       if (f.duracao) chips.push(formatDuracao(f.duracao));
       if (f.ano || item.year) chips.push(String(f.ano || item.year));
@@ -3314,7 +3311,30 @@ document.addEventListener("DOMContentLoaded", function () {
       var marca = (serie ? "s:" : "f:") + item.title;
       var salva = SaimoFicha.fichaSalva(marca);
       var local = SaimoFicha.localDe(item.title, serie);
-      return salva || (local && local.sinopse ? local : null);
+      return salva || (local && local.sinopse ? local : null) || heroSalvo(item);
+    }
+    /* Ficha do destaque da última abertura: o índice de 51 mil títulos só termina de carregar
+       depois, e a home abria com o destaque "simples" e trocava para o completo (sinopse,
+       duração, nota, fundo) segundos depois. Guardando a ficha, abre já completo. */
+    function heroSalvo(item) {
+      try {
+        var m = JSON.parse(localStorage.getItem("nx_hero") || "{}");
+        return m[chaveHero(item)] || null;
+      } catch (e) {
+        return null;
+      }
+    }
+    function guardarHeroSalvo(item, f) {
+      if (!item || !f || !f.sinopse) return;
+      try {
+        var m = JSON.parse(localStorage.getItem("nx_hero") || "{}");
+        var k = chaveHero(item);
+        if (!k) return;
+        var chaves = Object.keys(m);
+        if (!m[k] && chaves.length >= 8) delete m[chaves[0]];
+        m[k] = { sinopse: f.sinopse, duracao: f.duracao || 0, ano: f.ano || "", nota: f.nota || 0, generos: (f.generos || []).slice(0, 3), fundo: f.fundo || "" };
+        localStorage.setItem("nx_hero", JSON.stringify(m));
+      } catch (e) {}
     }
     function acrescentarGenerosHome() {
       return;
@@ -3381,7 +3401,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (seg > 59 || min > 20 || !(quatro || n >= 130)) return x;
       return min + ":" + m[2];
     }
-    function paintHook(jogos) {
+    function paintHook(jogos, provisorio) {
       homeJogosHoje = blocoLigado("jogo") ? jogos || [] : [];
       jogosAgendaHoje = homeJogosHoje;
       homeHookGame = null;
@@ -3389,27 +3409,73 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!blocoLigado("jogo")) {
         homeHook.classList.add("hidden");
         homeHook.innerHTML = "";
+        hookAssinatura = "";
         return;
       }
       var vivos = homeJogosHoje.filter(function (j) {
         return window.SaimoExtra && SaimoExtra.aoVivo(j);
       }).length;
-      homeHook.classList.remove("hidden");
-      homeHook.classList.remove("home-hook-vivo");
+      var linha = "";
       if (vivos) {
-        homeHook.innerHTML = '<div class="hook-match">Jogos de hoje</div>' + '<div class="hook-meta ao-vivo"><span class="hook-dot"></span>' + vivos + " ao vivo</div>" + '<div class="hook-jogo"></div>';
         var jv = homeJogosHoje.filter(function (j) {
           return window.SaimoExtra && SaimoExtra.aoVivo(j);
         })[0];
-        var linhaJv = homeHook.querySelector(".hook-jogo");
-        if (jv && jv.casa && jv.fora && linhaJv) {
+        if (jv && jv.casa && jv.fora) {
           var plc = typeof jv.placarCasa === "number" && typeof jv.placarFora === "number" ? " " + jv.placarCasa + " × " + jv.placarFora + " " : " × ";
-          linhaJv.textContent = jv.casa + plc + jv.fora + (jv.tempo ? " · " + fmtTempoJogo(jv.tempo) : "");
+          linha = jv.casa + plc + jv.fora + (jv.tempo ? " · " + fmtTempoJogo(jv.tempo) : "");
         }
+      }
+      var estado = { vivos: vivos, n: homeJogosHoje.length, linha: linha };
+      /* Sem jogos ainda (a agenda chega pela rede): usa o último estado salvo em vez de
+         pintar um placeholder cinza e trocar para o verde segundos depois. */
+      if (provisorio && !homeJogosHoje.length) {
+        try {
+          var salvo = JSON.parse(localStorage.getItem("nx_hook") || "null");
+          if (salvo && salvo.dia === new Date().toDateString()) estado = salvo;
+        } catch (e) {}
+      } else {
+        try {
+          estado.dia = new Date().toDateString();
+          localStorage.setItem("nx_hook", JSON.stringify(estado));
+        } catch (e2) {}
+      }
+      pintarHookEstado(estado);
+    }
+    /* Pinta a faixa uma vez só, já com o placar corrigido pela ESPN (até 4 s de espera):
+       antes mostrava a agenda crua ("3 ao vivo") e trocava para "2 ao vivo" segundos depois. */
+    function paintHookEnriquecido(hoje, depois) {
+      var feito = false;
+      /* os dados já valem para a tela Jogos de hoje; só a faixa da home espera a ESPN */
+      if (blocoLigado("jogo")) {
+        homeJogosHoje = hoje;
+        jogosAgendaHoje = hoje;
+      }
+      var fim = function () {
+        if (feito) return;
+        feito = true;
+        paintHook(hoje);
+        if (depois) depois();
+      };
+      if (window.SaimoJogosEspn && SaimoJogosEspn.enriquecerLista && hoje.length) {
+        setTimeout(fim, 4000);
+        SaimoJogosEspn.enriquecerLista(hoje).then(fim, fim);
+      } else fim();
+    }
+    var hookAssinatura = "";
+    /* Só mexe no DOM se o conteúdo mudou: evita piscar a cada atualização da agenda. */
+    function pintarHookEstado(est) {
+      var assin = est.vivos + "|" + est.n + "|" + est.linha;
+      if (assin === hookAssinatura && !homeHook.classList.contains("hidden")) return;
+      hookAssinatura = assin;
+      homeHook.classList.remove("hidden");
+      homeHook.classList.remove("home-hook-vivo");
+      if (est.vivos) {
+        homeHook.innerHTML = '<div class="hook-match">Jogos de hoje</div>' + '<div class="hook-meta ao-vivo"><span class="hook-dot"></span>' + est.vivos + " ao vivo</div>" + '<div class="hook-jogo"></div>';
+        var linhaJv = homeHook.querySelector(".hook-jogo");
+        if (linhaJv) linhaJv.textContent = est.linha;
         homeHook.classList.add("home-hook-vivo");
-      } else if (homeJogosHoje.length) {
-        var n = homeJogosHoje.length;
-        homeHook.innerHTML = '<div class="hook-match">Jogos de hoje</div>' + '<div class="hook-meta">' + n + (n === 1 ? " jogo" : " jogos") + "</div>";
+      } else if (est.n) {
+        homeHook.innerHTML = '<div class="hook-match">Jogos de hoje</div>' + '<div class="hook-meta">' + est.n + (est.n === 1 ? " jogo" : " jogos") + "</div>";
       } else {
         homeHook.innerHTML = '<div class="hook-match">Jogos</div>' + '<div class="hook-meta">hoje, amanhã e tabelas</div>';
       }
@@ -3882,13 +3948,13 @@ document.addEventListener("DOMContentLoaded", function () {
                   }).catch(function () {});
                 });
               }
-              paintHook(jogosAgendaHoje);
+              paintHook(jogosAgendaHoje, true);
               if (window.SaimoExtra) {
                 SaimoExtra.jogos(liveChannels()).then(function (jogos) {
                   quandoOcioso(function () {
                     if (geracao !== homeBuildGen || !homeReady) return;
                     var hoje = window.SaimoExtra && SaimoExtra.jogosDeHoje ? SaimoExtra.jogosDeHoje(jogos) : [];
-                    paintHook(hoje);
+                    paintHookEnriquecido(hoje);
                   });
                 }).catch(function () {
                   quandoOcioso(function () {

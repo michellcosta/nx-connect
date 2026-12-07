@@ -963,6 +963,15 @@ var SaimoAPI = {
       return Promise.resolve(this.destaquesSoXtream());
     }
     if (this.destaquesTemFila(this._destaquesCache)) return Promise.resolve(this._destaquesCache);
+    /* Já abriu o app antes: monta a home na hora com os destaques salvos e atualiza
+       o arquivo em segundo plano (vale na próxima abertura). Antes a home esperava a rede. */
+    var salvo = this.aplicarDestaquesTexto(this.lerDiscoDestaques());
+    if (salvo) {
+      this.loadVodBases().then(function () {
+        self.atualizarDestaquesRemoto();
+      }).catch(function () {});
+      return Promise.resolve(salvo);
+    }
     return this.loadVodBases().then(function () {
       var base = String(self.vodRemoteBase || "");
       if (self.vodDestaquesRemote && (base.indexOf("http://") === 0 || base.indexOf("https://") === 0)) {
