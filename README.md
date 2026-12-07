@@ -1,4 +1,4 @@
-# Saimo TV · LG webOS
+# NX Connect · LG webOS
 
 **Canais ao vivo, filmes, séries, animes e doramas na sua TV LG** — com guia de programação (EPG), favoritos, rádios, jogos do dia e pareamento pelo celular. Feito para webOS, roda direto na TV, sem TV Box.
 
@@ -13,7 +13,7 @@
 ## ⬇️ Baixar o instalador (IPK)
 
 1. Abra a página de **[versões (Releases)](https://github.com/michellcosta/nx-connect/releases/latest)**
-2. Na seção **Assets**, baixe o arquivo **`com.saimo.tv_…_all.ipk`** — sempre o da versão mais recente
+2. Na seção **Assets**, baixe o arquivo **`nxconnect.tv_<versão>.ipk`** — sempre o da versão mais recente
 3. Siga a instalação abaixo
 
 > Link direto da versão mais recente (para quem prefere URL): `https://github.com/michellcosta/nx-connect/releases/latest`
@@ -30,10 +30,10 @@ Você precisa deixar a TV em **modo desenvolvedor** uma única vez. Depois, inst
 1. Na TV, abra a **LG Content Store** e instale o app **Developer Mode**
 2. Abra o Developer Mode, crie/entre numa conta LG Developer (grátis) e **ative o Dev Mode**
    - A TV reinicia e passa a aceitar apps fora da loja
-   - ⚠️ O Dev Mode expira de tempos em tempos (50 horas de uso): basta reabrir o app Developer Mode e renovar — o Saimo continua instalado
+   - ⚠️ O Dev Mode expira de tempos em tempos (50 horas de uso): basta reabrir o app Developer Mode e renovar — o NX Connect continua instalado
 3. Instale na TV o app **Dev Manager** (ou *Device Manager*) pela LG Content Store
 4. No Dev Manager, escolha **Install app / Instalar via arquivo** e selecione o `.ipk` que você baixou (pode estar num pendrive ou no celular)
-5. Pronto — o **Saimo TV** aparece na barra de apps da TV
+5. Pronto — o **NX Connect** aparece na barra de apps da TV
 
 ### Caminho B — com computador (linha de comando)
 
@@ -45,7 +45,7 @@ npm install -g @webosose/ares-cli
 ares-install-setup
 
 # instalar
-ares-install com.saimo.tv_2.1.2_all.ipk
+ares-install nxconnect.tv_2.3.1.ipk
 ```
 
 ---
@@ -53,7 +53,7 @@ ares-install com.saimo.tv_2.1.2_all.ipk
 ## 🚀 Primeiros passos no app
 
 1. **Coloque sua lista para rodar**: no celular ou PC, acesse **[nx-conexao.pages.dev/ligar](https://nx-conexao.pages.dev/ligar)**, cole o endereço da sua lista (M3U ou Xtream) e gere um **código de 6 letras**
-2. No Saimo TV, abra **Ajustes → Minha lista** e digite o código — TV e celular se conectam
+2. No NX Connect, abra **Ajustes → Minha lista** e digite o código — TV e celular se conectam
 3. Navegue com as setas do controle, **OK** abre, o botão **vermelho** busca
 4. **Botão amarelo** favorita um canal; **Ajustes** tem qualidade de capa, áudio dublado/legendado, legendas e mais
 
@@ -92,4 +92,4 @@ Estrutura principal: `nx-connect-webos/` (app), `nx-connect-webos/worker/` (work
 
 ## ⚠️ Aviso
 
-O Saimo TV é um **player**: não fornece nem hospeda conteúdo. Canais, filmes e séries dependem **da lista que você configura** (sua conta IPTV/M3U/Xtream). Use de acordo com as leis da sua região e os termos do seu provedor.
+O NX Connect é um **player**: não fornece nem hospeda conteúdo. Canais, filmes e séries dependem **da lista que você configura** (sua conta IPTV/M3U/Xtream). Use de acordo com as leis da sua região e os termos do seu provedor.
