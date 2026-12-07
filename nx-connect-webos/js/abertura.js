@@ -1,5 +1,5 @@
 /**
- * Vídeo de entrada da TV Box (paisagem, sem som).
+ * Vídeo de entrada do NX Connect (1920x1080, 4,5 s, com som).
  *
  * A LG só decodifica um vídeo por vez. O <video> do player, mesmo vazio,
  * segura esse decodificador: a abertura pintava o primeiro quadro e parava.
@@ -101,6 +101,7 @@
     if (pedido && typeof pedido.catch === "function") {
       pedido.catch(function () {
         if (saindo || encerrando) return;
+        if (!video.muted) video.muted = true;
         if (tentativas < 10) {
           tentativas += 1;
           setTimeout(tocar, 300);
@@ -109,8 +110,9 @@
     }
   }
 
-  video.muted = true;
-  video.setAttribute("muted", "muted");
+  /* A abertura tem som. Se a TV recusar tocar com áudio, tenta de novo sem. */
+  video.muted = false;
+  video.volume = 1;
   try {
     video.setAttribute("mediaOption", JSON.stringify({
       mediaTransportType: "URI",

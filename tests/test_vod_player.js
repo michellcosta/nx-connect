@@ -115,7 +115,7 @@ class MockBasePlayer {
 
 // Carrega a classe SaimoVodPlayer
 const fs = require('fs');
-const playerVodCode = fs.readFileSync('saimo-lg-webos/js/player-vod.js', 'utf8');
+const playerVodCode = fs.readFileSync('nx-connect-webos/js/player-vod.js', 'utf8');
 // Substitui "typeof window" para garantir exposição no escopo global do Node
 const patchedCode = playerVodCode + '\nglobal.SaimoVodPlayer = SaimoVodPlayer;';
 eval(patchedCode); // Avalia no escopo global com os mocks

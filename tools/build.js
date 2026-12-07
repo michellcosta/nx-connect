@@ -2,14 +2,14 @@ const fs = require('fs');
 const path = require('path');
 const babel = require('@babel/core');
 
-const ROOT = path.join(__dirname, '..', 'saimo-lg-webos');
+const ROOT = path.join(__dirname, '..', 'nx-connect-webos');
 const SRC_DIR = path.join(ROOT, 'src');
 const JS_DIR = path.join(ROOT, 'js');
 
 console.log('--- Build webOS: src/ → js/ (Chromium 38) ---');
 
 if (!fs.existsSync(SRC_DIR)) {
-  console.error('Falta saimo-lg-webos/src. Não transpila js/ no lugar.');
+  console.error('Falta nx-connect-webos/src. Não transpila js/ no lugar.');
   process.exit(1);
 }
 
@@ -144,7 +144,7 @@ console.log('--- ES5 ok: ' + arquivosJs.length + ' arquivos de js/ verificados. 
 
 /* Gera js/versao.js com a versão do appinfo.json — Ajustes exibe a versão real do IPK.
    _saimoT0 = carimbo do primeiro script: as marcas perf medem "desde versao.js". */
-var raizApp = path.join(__dirname, '..', 'saimo-lg-webos');
+var raizApp = path.join(__dirname, '..', 'nx-connect-webos');
 var appinfo = JSON.parse(fs.readFileSync(path.join(raizApp, 'appinfo.json'), 'utf8'));
 var versao = appinfo.version || '0.0.0';
 fs.writeFileSync(path.join(raizApp, 'js', 'versao.js'), 'window.SAIMO_VERSAO = ' + JSON.stringify(versao) + ';\nwindow._saimoT0 = Date.now();\n', 'utf8');

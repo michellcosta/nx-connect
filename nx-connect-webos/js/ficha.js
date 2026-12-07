@@ -1506,6 +1506,43 @@ var SaimoFicha = {
   }
 };
 window.SaimoFicha = SaimoFicha;
+/* Capa que o TMDB nao achou na 1a busca: tenta o outro tipo (filme infantil marcado como serie) e a busca geral
+   em ingles. Quem nao achou nada nao repete por 10 min, para nao martelar a rede da TV. */
+(function () {
+  var orig = SaimoFicha.posterDe;
+  var semCapa = {};
+  SaimoFicha.posterDe = function (titulo, isSeries) {
+    var self = this;
+    var k = (isSeries ? "s:" : "f:") + titulo;
+    if (semCapa[k] && Date.now() - semCapa[k] < 600000) return Promise.resolve("");
+    return orig.call(self, titulo, isSeries).then(function (u) {
+      return u || orig.call(self, titulo, !isSeries);
+    }).then(function (u) {
+      if (u) return u;
+      var q = self.semAno(titulo);
+      if (!q || q.length < 3) return "";
+      return self.pedir(self.urlTmdb("/search/multi", "language=en-US&query=" + encodeURIComponent(q))).then(function (j) {
+        var l = j && j.results || [];
+        var i;
+        for (i = 0; i < l.length; i++) {
+          if (l[i] && l[i].poster_path && (l[i].media_type === "movie" || l[i].media_type === "tv")) return self.IMG + "w342" + l[i].poster_path;
+        }
+        return "";
+      });
+    }).then(function (u) {
+      if (u) {
+        try {
+          var ck = self.chave(titulo, !!isSeries);
+          self.posterCache[ck] = u;
+          self.gravarCapa(ck, u);
+        } catch (e) {}
+      } else {
+        semCapa[k] = Date.now();
+      }
+      return u || "";
+    });
+  };
+})();
 /* Boot antecipado do índice: roda durante a abertura da TV (a fase de dados
    não disputa decodificador com o vídeo). Sem isso o parse + entrega só
    começavam depois da intro, e a home nascia engasgando. */

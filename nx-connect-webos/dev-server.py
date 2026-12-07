@@ -59,7 +59,7 @@ def parear_novo():
     with PAREAR_LOCK:
         parear_limpar()
         for _ in range(20):
-            code = "".join(random.choice(PAREAR_ABC) for _ in range(6))
+            code = "".join(random.SystemRandom().choice(PAREAR_ABC) for _ in range(8))
             if code not in PAREAR:
                 PAREAR[code] = {"expira": time.time() + 360, "pending": True}
                 return code

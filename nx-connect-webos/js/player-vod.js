@@ -266,6 +266,7 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     if (!this.active) return false;
     if (this.transportAberto) return false;
     if (this.pausaUsuario) return false;
+    if (this.skipVisivel) return false;
     if (this.zone === "resume" || this.zone === "idlePrompt" || this.zone === "settings") return false;
     if (this.nextEpCountdownTimer) return false;
     return true;
@@ -296,11 +297,11 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     this.dom.skipBtn.textContent = label || "Pular abertura";
     this.dom.skipBtn.classList.remove("hidden");
     this.skipVisivel = true;
-    this.showOSD(3500);
+    this.showOSD(9000);
     if (this.skipHideTimer) clearTimeout(this.skipHideTimer);
     this.skipHideTimer = setTimeout(function () {
       if (!_thisSkip.isOSDVisible()) _thisSkip.esconderBotaoPular();
-    }, 3000);
+    }, 9000);
   };
   _proto.focarBotaoPular = function focarBotaoPular() {
     if (!this.skipVisivel || !this.dom.skipBtn) return false;
@@ -446,12 +447,14 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     this.seekTo(this.cursorTime);
     this.cursorTime = 0;
     this.stepLevel = 0;
+    this.lastStepTime = 0;
     this.showOSD(3000);
   };
   _proto.cancelarScrubbing = function cancelarScrubbing() {
     this.isScrubbing = false;
     this.cursorTime = 0;
     this.stepLevel = 0;
+    this.lastStepTime = 0;
     if (this.dom.seekCursor) this.dom.seekCursor.classList.add("hidden");
     if (this.dom.stepBadge) this.dom.stepBadge.classList.add("hidden");
     this.showOSD(3000);
@@ -670,7 +673,7 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
       return m.tipo !== "creditos" && cur >= m.inicio && cur < (m.fim || dur) - 1;
     });
     if (intro) {
-      if (this.dom.hintSkip) this.dom.hintSkip.textContent = "▼ Pular abertura";
+      if (this.dom.hintSkip) this.dom.hintSkip.textContent = "OK · Pular abertura";
       if (!this.skipJaMostrado) {
         this.skipJaMostrado = true;
         this.mostrarBotaoPular("Pular abertura");
@@ -1246,6 +1249,22 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
         this.zone = "controls";
         if (this.dom.skipBtn) this.dom.skipBtn.classList.remove("is-focused");
         this.mostrarFaixaPlay();
+        return true;
+      }
+    }
+
+    // 5b. Com o botão "Pular abertura" na tela e nenhum menu aberto:
+    // OK pula direto; seta para baixo foca o botão (como a dica promete).
+    if (this.skipVisivel && !this.transportAberto && this.zone !== "skip" && !this.isScrubbing) {
+      if (code === 13) {
+        if (e && e.repeat) return true;
+        this.base.skipIntro();
+        this.esconderBotaoPular();
+        this.showOSD(3000);
+        return true;
+      }
+      if (code === 40) {
+        this.focarBotaoPular();
         return true;
       }
     }

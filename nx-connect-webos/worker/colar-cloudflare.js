@@ -23,9 +23,25 @@ function json(obj, status = 200) {
 }
 
 function codigoNovo() {
+  const b = new Uint8Array(8);
+  crypto.getRandomValues(b);
   let s = "";
-  for (let i = 0; i < 6; i++) s += ABC[Math.floor(Math.random() * ABC.length)];
+  for (let i = 0; i < 8; i++) s += ABC[b[i] % ABC.length];
   return s;
+}
+
+/* Limite por IP (melhor esforço, por instância): trava chute de código. */
+const LIMITES = new Map();
+function estourou(request, grupo, max, janelaMs) {
+  const agora = Date.now();
+  const k = grupo + ":" + (request.headers.get("CF-Connecting-IP") || "?");
+  let b = LIMITES.get(k);
+  if (!b || agora > b.ate) {
+    b = { n: 0, ate: agora + janelaMs };
+    LIMITES.set(k, b);
+  }
+  b.n += 1;
+  return b.n > max;
 }
 
 function chave(code) {
@@ -199,6 +215,8 @@ function paginaLigar() {
 
 export default {
   async fetch(request) {
+    // NOTA: caches.default é local por datacenter. Para produção use o
+    // worker/src/index.js (KV), que funciona entre datacenters.
     const url = new URL(request.url);
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors() });
@@ -213,6 +231,7 @@ export default {
     }
 
     if (path === "/v1/parear/criar" && request.method === "POST") {
+      if (estourou(request, "criar", 10, 60000)) return json({ error: "muitas tentativas" }, 429);
       let code = "";
       for (let i = 0; i < 8; i++) {
         code = codigoNovo();
@@ -224,16 +243,26 @@ export default {
 
     if (path.startsWith("/v1/parear/") && path !== "/v1/parear/criar") {
       const code = path.split("/").pop().toUpperCase();
+      if (!/^[A-Z0-9]{6,8}$/.test(code)) return json({ error: "código inválido ou vencido" }, 404);
       if (request.method === "GET") {
+        if (estourou(request, "ler", 60, 60000)) return json({ error: "muitas tentativas" }, 429);
         const item = await ler(code);
-        if (!item) return json({ error: "código inválido ou vencido" }, 404);
+        if (!item) {
+          if (estourou(request, "miss", 15, 60000)) return json({ error: "muitas tentativas" }, 429);
+          return json({ error: "código inválido ou vencido" }, 404);
+        }
         if (item.pending) return json({ pending: true, code: code });
         await apagar(code);
         return json(item);
       }
       if (request.method === "POST") {
+        if (estourou(request, "gravar", 20, 60000)) return json({ error: "muitas tentativas" }, 429);
         const item = await ler(code);
-        if (!item) return json({ error: "código inválido ou vencido" }, 404);
+        if (!item) {
+          if (estourou(request, "miss", 15, 60000)) return json({ error: "muitas tentativas" }, 429);
+          return json({ error: "código inválido ou vencido" }, 404);
+        }
+        if (!item.pending) return json({ error: "código já usado" }, 409);
         let corpo = {};
         try {
           corpo = await request.json();
