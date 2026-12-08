@@ -15,6 +15,7 @@ var SaimoPlayer = /*#__PURE__*/function () {
     this.mpegts = null;
     this.currentChannel = null;
     this.currentSourceIndex = 0;
+    window.SaimoPlayerAtual = this; /* lido pela medicao de FPS (js/fps.js) */
     this.osdTimer = null;
     this.isPlaying = false;
     this.isLive = false;
@@ -387,6 +388,7 @@ var SaimoPlayer = /*#__PURE__*/function () {
     var idxAnterior = this.currentSourceIndex;
     this.currentChannel = channel;
     this.isLive = !!channel.isLive;
+    if (this.isLive && canalAnterior !== channel && sourceIndex === 0 && !viaProxy && !nativo && !this.ehXtream() && window.SaimoFpsFontes) SaimoFpsFontes.ordenar(channel, this);
     this.initialResumeTime = resumeTime;
     this.creditsShown = false;
     this.lastSkipTipo = "";
@@ -519,7 +521,7 @@ var SaimoPlayer = /*#__PURE__*/function () {
         }
         _this3.initialResumeTime = 0;
       }
-      _this3.video.play().catch(function () {});
+      _this3.tocarVideo();
     };
     if (usarMpegTs) {
       this._abrindo = false;
@@ -639,21 +641,29 @@ var SaimoPlayer = /*#__PURE__*/function () {
     } else {
       this.video.removeAttribute("src");
       this.video.src = streamUrl;
-      this.video.addEventListener("loadedmetadata", function () {
+      /* Chrome 38 (webOS 3) ignora a opcao { once }: remove o ouvinte na mao. */
+      var aoMetadata = function aoMetadata() {
+        try { _this3.video.removeEventListener("loadedmetadata", aoMetadata); } catch (eRm) {}
         _this3._abrindo = false;
         if (window.SaimoDiagnostico) {
           SaimoDiagnostico.linha('metadata · duration=' + (_this3.video.duration || 0).toFixed(0) + 's · type=' + (_this3.video.videoWidth || 0) + 'x' + (_this3.video.videoHeight || 0));
         }
         onMediaReady();
-      }, {
-        once: true
-      });
+      };
+      this.video.addEventListener("loadedmetadata", aoMetadata);
       this.video.load();
-      this.video.play().catch(function () {});
+      this.tocarVideo();
       setTimeout(function () {
         if (_this3._playGen === gen) _this3._abrindo = false;
       }, 400);
     }
+  };
+  /* play() so devolve Promise nos Chrome novos; no webOS 3 (Chrome 38) devolve undefined. */
+  _proto.tocarVideo = function tocarVideo() {
+    try {
+      var p = this.video.play();
+      if (p && typeof p.catch === "function") p.catch(function () {});
+    } catch (e) {}
   };
   _proto.lidarFalha = function lidarFalha(reason) {
     if (this.isLive && this._fonteTocou) {

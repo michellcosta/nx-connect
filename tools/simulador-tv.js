@@ -201,6 +201,7 @@ const MIME = {
 
 const SHIM = `(function(){
   /* Simulador: finge o webOS (launchParams / webOSRelaunch) e recebe os botões do controle. */
+  var ORIGEM = document.currentScript && document.currentScript.src;
   window.webOSSystem = { launchParams: "", activate: function(){}, deactivate: function(){} };
   var CODIGOS = { UP:38, DOWN:40, LEFT:37, RIGHT:39, ENTER:13, BACK:461, EXIT:27 };
   function tecla(nome) {
@@ -214,7 +215,10 @@ const SHIM = `(function(){
     });
   }
   function ligar() {
-    var ws = new WebSocket("ws://" + location.host + "/__pagina");
+    /* a página pode estar em outra porta (ex.: preview em :8772): o WebSocket vai para quem serviu este script */
+    var host = location.host;
+    try { if (ORIGEM) host = new URL(ORIGEM).host; } catch (e) {}
+    var ws = new WebSocket("ws://" + host + "/__pagina");
     ws.onmessage = function(ev){
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.launch) {

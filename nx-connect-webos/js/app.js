@@ -2800,6 +2800,22 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       var tSync = Date.now() - _t0p;
       _catsUltimo = { dest: dest, idx: !!(window.SaimoFicha && SaimoFicha.loaded), ver: window.SAIMO_FONTES_VER || 0, t: Date.now() };
+      /* TV lenta (perfil leve) assistindo ao vivo: o trabalho fatiado de ~3 min disputava o
+         processador com o zapping (tecla ate 12 s). Espera sair do player, no maximo 3 min. */
+      var _esperaVod = 0;
+      var _iniciarVod = function () {
+        if (gen !== _catsGen) return;
+        var _lenta = false;
+        try { _lenta = !!(window.SaimoPerf && SaimoPerf.nivel() === "leve" && currentScreen === "player"); } catch (eL) {}
+        if (_lenta && _esperaVod < 60) {
+          _esperaVod++;
+          setTimeout(_iniciarVod, 3000);
+          return;
+        }
+        if (_esperaVod && window.SaimoDiagnostico) SaimoDiagnostico.logEvento("perf", "VOD adiado " + (_esperaVod * 3) + "s (TV lenta assistindo ao vivo)");
+        _rodarVod();
+      };
+      var _rodarVod = function () {
       encherGenerosFatiado(false, gen, function (genF) {
         encherGenerosFatiado(true, gen, function (genS) {
           if (gen !== _catsGen) return;
@@ -2823,6 +2839,8 @@ document.addEventListener("DOMContentLoaded", function () {
           }
         });
       });
+      };
+      _iniciarVod();
     }
     var ultimoDestVod = {
       filmesRows: {},

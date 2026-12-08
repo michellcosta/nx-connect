@@ -82,6 +82,13 @@ http.createServer(function (req, res) {
   if (arq.indexOf(RAIZ) !== 0) { res.writeHead(403); return res.end(); }
   fs.stat(arq, function (err, st) {
     if (err || !st.isFile()) { res.writeHead(404); return res.end('nao encontrado'); }
+    /* Simulador de TV (node tools/simulador-tv.js, porta 3000): liga o preview ao Controle-LG.
+       Se o simulador estiver desligado, o script falha em silencio e o preview segue normal. */
+    if (rel === '/index.html') {
+      var html = fs.readFileSync(arq, 'utf8').replace(/<head([^>]*)>/i, '<head$1><script src="http://localhost:3000/__sim.js"></script>');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(html);
+    }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(arq).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     fs.createReadStream(arq).pipe(res);
   });

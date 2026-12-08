@@ -330,7 +330,12 @@ var SaimoDiagnostico = (function () {
     window.addEventListener('error', function (ev) {
       var msg = ev && (ev.message || (ev.error && ev.error.message)) || 'erro desconhecido';
       var onde = ev && (ev.filename ? ' · ' + String(ev.filename).split('/').pop() + ':' + ev.lineno : '');
-      logEvento('erro js', msg + onde);
+      var pilha = '';
+      try {
+        if (ev && ev.colno) onde += ':' + ev.colno;
+        if (ev && ev.error && ev.error.stack) pilha = ' | ' + String(ev.error.stack).split('\n').slice(1, 4).join(' < ').replace(/\s+/g, ' ').replace(/https?:\/\/[^\/ ]+\//g, '');
+      } catch (eSt) {}
+      logEvento('erro js', msg + onde + pilha);
     });
   } catch (eErr) {}
 

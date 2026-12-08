@@ -1,6 +1,6 @@
 {
   "id": "com.nxconnect.tv",
-  "version": "2.5.0",
+  "version": "2.5.6",
   "vendor": "NX Connect",
   "type": "web",
   "main": "index.html",

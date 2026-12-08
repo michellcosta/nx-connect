@@ -409,6 +409,18 @@
         HTMLCollection.prototype.forEach = Array.prototype.forEach;
     }
 
+    /* ── Node.isConnected (Chrome 54+) ─────────────────────────────
+       No webOS 3 era undefined e o app tratava todo elemento como desconectado,
+       pulando o carregamento de capas e trilhos. */
+    try {
+        if (typeof Node !== 'undefined' && !('isConnected' in Node.prototype)) {
+            Object.defineProperty(Node.prototype, 'isConnected', {
+                configurable: true,
+                get: function () { return !!(document.documentElement && document.documentElement.contains(this)); }
+            });
+        }
+    } catch (eIc) {}
+
     /* ── Element.matches / closest (Chrome 41/45+) ───────────────────────── */
     if (typeof Element !== 'undefined') {
         var ep = Element.prototype;
