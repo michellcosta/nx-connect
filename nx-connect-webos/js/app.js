@@ -4086,7 +4086,7 @@ document.addEventListener("DOMContentLoaded", function () {
     window.NX2Bridge = {
       visual: function () {
         try {
-          return !!window.SAIMO_BETA && window.SaimoAjustes && SaimoAjustes.get("visual") !== "classico";
+          return !!window.SAIMO_NX2 && window.SaimoAjustes && SaimoAjustes.get("visual") !== "classico";
         } catch (e) {
           return false;
         }
@@ -12612,7 +12612,7 @@ document.addEventListener("DOMContentLoaded", function () {
       desc: "Continue assistindo e progresso",
       type: "action"
     }];
-    if (window.SAIMO_BETA) {
+    if (window.SAIMO_NX2) {
       SETTINGS_DEFS.push({
         key: "visual",
         grupo: "imagem",

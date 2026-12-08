@@ -50,14 +50,14 @@
 
   /* Beta com visual novo: esconde a home clássica desde o início (evita ela aparecer e depois trocar). */
   try {
-    if (window.SAIMO_BETA && window.SaimoAjustes && SaimoAjustes.get('visual') !== 'classico') {
+    if (window.SAIMO_NX2 && window.SaimoAjustes && SaimoAjustes.get('visual') !== 'classico') {
       document.documentElement.className += ' nx2-boot';
       setTimeout(function () { document.documentElement.className = document.documentElement.className.replace(/\s*nx2-boot/g, ''); }, 15000);
     }
   } catch (eBoot) {}
 
   function ligado() {
-    return !!(window.SAIMO_BETA && B() && B().visual());
+    return !!(window.SAIMO_NX2 && B() && B().visual());
   }
   function ativo() {
     return S.pronto && ligado() && raiz && raiz.parentNode && raiz.parentNode.className.indexOf('nx2-on') !== -1 && B().ativo();
