@@ -25,7 +25,7 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     this.stepLevel = 0; // 0: 10s, 1: 30s, 2: 60s, 3: 300s
     this.zone = "controls"; // "seekbar", "controls", "resume", "settings", "nextCard", "jump"
     this.tbFocus = "play";
-    this.tbOrdem = ["back", "play", "fwd", "prev", "next", "gear"];
+    this.tbOrdem = ["back", "play", "fwd", "prev", "next", "subs", "fonte", "gear"];
     this.transportAberto = false;
     this.pausaUsuario = false;
     this.primeiroPlaying = true;
@@ -61,6 +61,8 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
       container: document.getElementById("vod-osd"),
       title: document.getElementById("vod-title"),
       subtitle: document.getElementById("vod-subtitle"),
+      chips: document.getElementById("vod-chips"),
+      sinopse: document.getElementById("vod-sinopse"),
       endsAt: document.getElementById("vod-ends-at"),
       badgeAudio: document.getElementById("vod-badge-audio"),
       badgeQuality: document.getElementById("vod-badge-quality"),
@@ -104,6 +106,8 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
       tbFwd: document.getElementById("vod-btn-fwd"),
       tbPrev: document.getElementById("vod-btn-prev"),
       tbNext: document.getElementById("vod-btn-next"),
+      tbSubs: document.getElementById("vod-btn-subs"),
+      tbFonte: document.getElementById("vod-btn-fonte"),
       tbGear: document.getElementById("vod-btn-gear")
     };
     var self = this;
@@ -124,7 +128,7 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
         if (self.zone === "skip") self.zone = "controls";
       });
     }
-    var botoesTransporte = [["vod-btn-back", "back"], ["vod-btn-play", "play"], ["vod-btn-fwd", "fwd"], ["vod-btn-gear", "gear"]];
+    var botoesTransporte = [["vod-btn-back", "back"], ["vod-btn-play", "play"], ["vod-btn-fwd", "fwd"], ["vod-btn-subs", "subs"], ["vod-btn-fonte", "fonte"], ["vod-btn-gear", "gear"]];
     botoesTransporte.forEach(function (par) {
       var el = document.getElementById(par[0]);
       if (!el) return;
@@ -331,6 +335,50 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
         this.dom.subtitle.style.display = "none";
       }
     }
+    this.pintarDetalhes();
+  };
+  _proto.pintarDetalhes = function pintarDetalhes() {
+    var self = this;
+    var d = this.dom;
+    var item = this.vodItem;
+    if (!item || !d.chips || !d.sinopse) return;
+    this._detTok = (this._detTok || 0) + 1;
+    var token = this._detTok;
+    d.chips.innerHTML = "";
+    d.sinopse.textContent = "";
+    if (!window.SaimoFicha || !SaimoFicha.de) return;
+    var isSeries = item.type === "series";
+    var titulo = item.title || item.name || "";
+    var ep = this.currentEp;
+    Promise.resolve(SaimoFicha.de(titulo, isSeries)).then(function (f) {
+      if (token !== self._detTok || !f) return;
+      var chips = [];
+      if (f.nota) chips.push("★ " + Number(f.nota).toFixed(1));
+      if (f.ano) chips.push(String(f.ano));
+      if (!isSeries && f.duracao) {
+        var m = parseInt(f.duracao, 10) || 0;
+        if (m) chips.push(m >= 60 ? Math.floor(m / 60) + "h " + (m % 60 ? (m % 60) + "min" : "") : m + "min");
+      }
+      if (f.classificacao) chips.push(String(f.classificacao));
+      (f.generos || []).slice(0, 3).forEach(function (g) {
+        chips.push(g);
+      });
+      d.chips.innerHTML = "";
+      chips.forEach(function (t) {
+        var sp = document.createElement("span");
+        sp.textContent = t;
+        d.chips.appendChild(sp);
+      });
+      d.sinopse.textContent = f.sinopse || "";
+      if (!isSeries && d.subtitle && chips.length) d.subtitle.style.display = "none";
+      if (isSeries && ep && window.SaimoFicha.temporada) {
+        Promise.resolve(SaimoFicha.temporada(titulo, parseInt(ep.season, 10) || 1)).then(function (t) {
+          if (token !== self._detTok) return;
+          var e = t && t[parseInt(ep.episode, 10)];
+          if (e && e.sinopse) d.sinopse.textContent = e.sinopse;
+        }).catch(function () {});
+      }
+    }).catch(function () {});
   };
   _proto.updateBadges = function updateBadges() {
     if (this.dom.badgeEngine) {
@@ -343,6 +391,10 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     if (this.dom.badgeAudio) {
       var src = this.base.currentChannel && this.base.currentChannel.sources && this.base.currentChannel.sources[this.base.currentSourceIndex];
       this.dom.badgeAudio.textContent = src && src.audio ? src.audio.toUpperCase() : "DUB";
+    }
+    if (this.dom.tbFonte) {
+      var nFontes = this.base.currentChannel && this.base.currentChannel.sources ? this.base.currentChannel.sources.length : 0;
+      this.dom.tbFonte.classList.toggle("hidden", nFontes < 2);
     }
     if (this.dom.sourceIndicator && this.base.currentChannel) {
       var total = (this.base.currentChannel.sources || []).length;
@@ -506,6 +558,8 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     if (id === "fwd") return this.dom.tbFwd;
     if (id === "prev") return this.dom.tbPrev;
     if (id === "next") return this.dom.tbNext;
+    if (id === "subs") return this.dom.tbSubs;
+    if (id === "fonte") return this.dom.tbFonte;
     if (id === "gear") return this.dom.tbGear;
     return this.dom.tbPlay;
   };
@@ -544,7 +598,15 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     var ordem = this.tbOrdem;
     var i = ordem.indexOf(this.tbFocus);
     if (i < 0) i = 1;
-    this.tbFocus = ordem[(i + delta + ordem.length) % ordem.length];
+    var passos = 0;
+    var alvo = i;
+    do {
+      alvo = (alvo + delta + ordem.length) % ordem.length;
+      passos++;
+      var elAlvo = this.elTransport(ordem[alvo]);
+      if (elAlvo && !elAlvo.classList.contains("hidden")) break;
+    } while (passos < ordem.length);
+    this.tbFocus = ordem[alvo];
     this.atualizarTransport();
     this.showOSD(5000);
   };
@@ -564,6 +626,21 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     }
     if (qual === "gear") {
       this.abrirAjustes();
+      return;
+    }
+    if (qual === "subs") {
+      if (this.base.callbacks && this.base.callbacks.onLegendas) this.base.callbacks.onLegendas();
+      this.showOSD(5000);
+      return;
+    }
+    if (qual === "fonte") {
+      this.abrirAjustes();
+      var linhas = this.linhasAjuste();
+      if (linhas.length && this.dom.settingsPanel.querySelector("#vod-setting-fontes:not(.hidden)")) {
+        this._setR = 0;
+        this._setC = Math.min(this.base.currentSourceIndex || 0, linhas[0].length - 1);
+        this.focarChipAjuste();
+      }
       return;
     }
     if (qual === "next") {
@@ -1287,6 +1364,32 @@ var SaimoVodPlayer = /*#__PURE__*/function () {
     if (code === 39) {
       this.navegarTransport(1);
       return true;
+    }
+
+    // 6b. Com os botoes abertos: baixo vai direto para Legendas/Fonte/Ajustes; cima volta ao play.
+    if (this.transportAberto && (code === 40 || code === 38)) {
+      var lado = ["subs", "fonte", "gear"];
+      var noLado = lado.indexOf(this.tbFocus) >= 0;
+      if (code === 40) {
+        if (!noLado) {
+          for (var li = 0; li < lado.length; li++) {
+            var elLado = this.elTransport(lado[li]);
+            if (elLado && !elLado.classList.contains("hidden")) {
+              this.tbFocus = lado[li];
+              this.atualizarTransport();
+              this.showOSD(5000);
+              break;
+            }
+          }
+        }
+        return true;
+      }
+      if (noLado) {
+        this.tbFocus = "play";
+        this.atualizarTransport();
+        this.showOSD(5000);
+        return true;
+      }
     }
 
     // 7. Cima / baixo só mostram ou escondem a faixa

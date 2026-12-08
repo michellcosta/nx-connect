@@ -1,0 +1,924 @@
+/* Tema "nx2" (visual novo, estilo Google TV). Só vale no Beta.
+   Medidas em px para o canvas 1920x1080 do app. Anima só transform e opacity. */
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:800;font-style:normal;font-display:swap;src:url(fonts/inter-latin-800-normal.woff2) format("woff2")}
+
+#nx2{display:none;position:absolute;left:0;top:0;right:0;bottom:0;z-index:5;overflow:hidden;background:#07090f;color:#f4f6fb;font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif;--ac:#6cb8ff}
+.nx2-on #nx2{display:block}
+.nx2-on > *:not(#nx2){display:none !important}
+#nx2 *{box-sizing:border-box;margin:0}
+#nx2 .i{width:1.15em;height:1.15em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;pointer-events:none}
+#nx2 .i.fill{fill:currentColor}
+
+/* destaque: duas camadas de fundo que trocam por opacidade */
+#nx2 .n2-art{position:absolute;right:0;top:0;width:1500px;height:700px;overflow:hidden;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 46%),linear-gradient(0deg,transparent 0,#000 40%);-webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,transparent 0,#000 46%),linear-gradient(0deg,transparent 0,#000 40%);mask-composite:intersect}
+#nx2 .n2-bg{position:absolute;left:0;top:0;right:0;bottom:0;background-size:cover;background-position:center top;opacity:0;transition:opacity .6s ease-out}
+#nx2 .n2-bg.on{opacity:1}
+#nx2 .n2-shade{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;
+  background:linear-gradient(0deg,#07090f 6%,rgba(7,9,15,0) 55%),radial-gradient(ellipse 60% 55% at 22% 30%,rgba(7,9,15,.55),rgba(7,9,15,0) 70%)}
+
+#nx2 .n2-hero{position:absolute;left:170px;top:50px;width:1050px;height:560px;display:flex;flex-direction:column;transition:opacity .25s ease-out,transform .25s ease-out}
+#nx2 .n2-hero.sai{opacity:0;transform:translate3d(0,10px,0)}
+#nx2 .n2-tag{display:flex;align-items:center;gap:10px;font-size:calc(20px*var(--tx,1));font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--ac);margin-bottom:16px}
+#nx2 .n2-tag:before{content:"";width:28px;height:2px;background:var(--ac)}
+#nx2 .n2-title{font-size:calc(72px*var(--tx,1));line-height:1.06;font-weight:800;letter-spacing:-1px;margin-bottom:18px;text-shadow:0 2px 24px rgba(0,0,0,.5);overflow:hidden;flex:0 0 auto}
+#nx2 .n2-meta{display:flex;flex-wrap:wrap;align-items:center;font-size:calc(26px*var(--tx,1));color:#cdd3e0;margin-bottom:16px;min-height:34px}
+#nx2 .n2-meta > *{margin-right:22px}
+#nx2 .n2-meta .nota{color:#7ee0a0;font-weight:700}
+#nx2 .n2-meta .cls{border:1px solid rgba(255,255,255,.4);padding:0 7px;border-radius:4px}
+#nx2 .n2-desc{font-size:calc(28px*var(--tx,1));line-height:1.38;color:#dde2ec;max-width:1000px;margin-bottom:24px;display:block;overflow:hidden;flex:1 1 auto;min-height:0}
+#nx2 .n2-btns{display:flex;align-items:center;flex:0 0 auto}
+#nx2 .n2-btn{display:flex;align-items:center;height:68px;padding:0 38px;margin-right:20px;border-radius:34px;font-size:calc(28px*var(--tx,1));font-weight:600;background:rgba(255,255,255,.16);color:#f4f6fb;transition:transform .15s ease-out}
+#nx2 .n2-btn .i{margin-right:12px;width:30px;height:30px}
+#nx2 .n2-btn.p{background:#f4f6fb;color:#10131c}
+#nx2 .n2-btn.f{transform:scale(1.07);box-shadow:0 0 0 3px #fff}
+#nx2 .n2-dots{display:flex;margin-left:6px}
+#nx2 .n2-dots i{display:block;width:32px;height:5px;border-radius:4px;background:rgba(255,255,255,.25);margin-right:7px}
+#nx2 .n2-dots i.on{background:#f4f6fb}
+
+/* fileiras */
+#nx2 .n2-rows{position:absolute;left:0;top:0;width:100%;will-change:transform;transition:transform .28s ease-out}
+#nx2 .n2-row{position:absolute;left:0;width:100%}
+#nx2 .n2-rt{position:absolute;left:170px;top:0;font-size:calc(32px*var(--tx,1));font-weight:700;color:#eef1f7}
+#nx2 .n2-win{position:absolute;left:170px;top:56px;right:0;overflow:visible}
+#nx2 .n2-strip{position:absolute;left:0;top:0;will-change:transform;transition:transform .22s ease-out}
+#nx2 .n2-slot{position:absolute;left:0;top:0}
+#nx2 .n2-card{position:relative;border-radius:14px;overflow:hidden;background:#161a26;transition:transform .16s ease-out}
+#nx2 .n2-card.f{transform:scale(1.07);box-shadow:0 0 0 3px #fff}
+#nx2 .n2-card img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
+#nx2 .n2-ph{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:calc(54px*var(--tx,1));font-weight:800;color:rgba(255,255,255,.35);background:linear-gradient(160deg,#1c2233,#10141f)}
+#nx2 .n2-cap{position:absolute;left:0;right:0;bottom:0;padding:48px 14px 14px;line-height:1.2;background:linear-gradient(0deg,rgba(0,0,0,.88),rgba(0,0,0,0))}
+#nx2 .n2-nm{font-size:calc(23px*var(--tx,1));font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#nx2 .n2-sub{font-size:calc(20px*var(--tx,1));font-weight:400;color:#c9cfdc;margin-top:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-height:24px}
+#nx2 .n2-card.ch{border-radius:24px;background:#1a2030}
+#nx2 .n2-card.ch img{object-fit:contain;padding:26px 26px 70px}
+#nx2 .n2-card.ch .n2-cap{text-align:center;padding:30px 10px 16px}
+#nx2 .n2-live{position:absolute;left:12px;top:12px;font-size:calc(16px*var(--tx,1));font-weight:800;letter-spacing:.7px;background:#e5484d;border-radius:6px;padding:3px 10px}
+#nx2 .n2-prog{position:absolute;left:14px;right:14px;bottom:8px;height:6px;background:rgba(255,255,255,.3);border-radius:4px}
+#nx2 .n2-prog i{display:block;height:100%;background:var(--ac);border-radius:4px}
+
+/* menu lateral */
+#nx2 .n2-rail{position:absolute;left:0;top:0;bottom:0;width:116px;z-index:8;padding:0 16px;display:flex;flex-direction:column;justify-content:center;overflow:hidden;
+  background:linear-gradient(90deg,rgba(7,9,15,.92),rgba(7,9,15,0));transition:width .2s ease-out}
+#nx2 .n2-rail.open{width:400px;background:linear-gradient(90deg,rgba(7,9,15,.97) 62%,rgba(7,9,15,0))}
+#nx2 .n2-ri{display:flex;align-items:center;height:76px;margin:3px 0;padding:0 24px;border-radius:22px;color:#a3acbf;font-size:calc(28px*var(--tx,1));font-weight:600;white-space:nowrap}
+#nx2 .n2-ri .i{width:36px;height:36px;margin-right:26px}
+#nx2 .n2-ri span{opacity:0;transition:opacity .15s ease-out}
+#nx2 .n2-rail.open .n2-ri span{opacity:1}
+#nx2 .n2-ri.on{color:#f4f6fb}
+#nx2 .n2-ri.f{background:#f4f6fb;color:#10131c}
+#nx2 .n2-clock{position:absolute;right:64px;top:36px;z-index:4;font-size:calc(40px*var(--tx,1));font-weight:600;color:#cdd3e0}
+#nx2 .n2-vazio{position:absolute;left:170px;top:520px;font-size:calc(28px*var(--tx,1));color:#a3acbf}
+
+/* perfis */
+.perf-alto #nx2 .n2-card.f{box-shadow:0 0 0 3px #fff,0 16px 44px rgba(108,184,255,.45)}
+.perf-leve #nx2 .n2-strip,.perf-leve #nx2 .n2-rows,.perf-leve #nx2 .n2-hero,.perf-leve #nx2 .n2-bg{transition:none}
+/* leve: foco e menu continuam animando (so transform, barato); sem mascara (cara): gradiente por cima da arte */
+.perf-leve #nx2 .n2-card,.perf-leve #nx2 .n2-btn{transition:transform .12s ease-out}
+.perf-leve #nx2 .n2-rail{transition:none}
+.perf-leve #nx2 .n2-art{-webkit-mask-image:none;mask-image:none;opacity:1}
+.perf-leve #nx2 .n2-art:after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(90deg,#07090f 0,rgba(7,9,15,.55) 38%,rgba(7,9,15,0) 75%),linear-gradient(0deg,#07090f 0,rgba(7,9,15,0) 45%)}
+
+#nx2 .n2-card.logo{background:#1a2030}
+#nx2 .n2-card.logo img{object-fit:contain;padding:30px 30px 84px}
+.nx2-boot #screen-home > *:not(#nx2){visibility:hidden}
+#nx2 .n2-row{transition:opacity .2s ease-out}
+.perf-leve #nx2 .n2-row{transition:none}
+
+/* ===== Etapa 2: detalhes (ficha de filme/serie) ===== */
+html.nx2-tema #info-panel .info-panel-backdrop,
+html.nx2-tema #series-screen .series-backdrop{background:rgba(7,9,15,.97)}
+html.nx2-tema #series-screen.ep-list-active .series-backdrop{background:#07090f}
+html.nx2-tema .ficha-card{width:1700px;max-height:980px;background:transparent;border:0;box-shadow:none;border-radius:0;padding:40px 60px 30px;font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .ficha-card .info-panel-poster-wrap{width:340px}
+html.nx2-tema .ficha-card .info-panel-poster-wrap img,html.nx2-tema .ficha-card .info-panel-poster{border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+html.nx2-tema .ficha-top{gap:56px}
+html.nx2-tema .ficha-card .info-panel-details,html.nx2-tema .ficha-card .series-ficha-main{gap:14px}
+html.nx2-tema .ficha-card .info-panel-type-badge{font-size:20px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#6cb8ff;background:none;padding:0}
+html.nx2-tema .ficha-card .info-panel-title{font-size:68px;font-weight:800;letter-spacing:-1px;line-height:1.06}
+html.nx2-tema .ficha-card .info-panel-tagline{font-size:26px;color:#cdd3e0}
+html.nx2-tema .meta-pill{background:none;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:2px 12px;font-size:24px;font-weight:600;color:#cdd3e0}
+html.nx2-tema .ficha-genres{font-size:26px;color:#a3acbf}
+html.nx2-tema .ficha-card .info-panel-overview{font-size:28px;line-height:1.42;color:#dde2ec;max-width:1050px}
+html.nx2-tema .ficha-credit{font-size:24px}
+html.nx2-tema .ficha-card .info-panel-actions,html.nx2-tema .ficha-card .series-ficha-actions{gap:18px;margin-top:10px}
+html.nx2-tema .info-btn{height:68px;padding:0 38px;border:0;border-radius:34px;background:rgba(255,255,255,.16);color:#f4f6fb;font-size:28px;font-weight:600;font-family:inherit;transition:transform .15s ease-out}
+html.nx2-tema .ficha-card .info-panel-actions .info-btn{padding:0 38px;min-width:0}
+html.nx2-tema .info-btn-primary{background:#f4f6fb;color:#10131c}
+html.nx2-tema .info-btn.focused,html.nx2-tema .info-btn-primary.focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff,0 0 0 7px rgba(255,255,255,.28);transform:scale(1.06)}
+html.nx2-tema .info-btn-primary:not(.focused){background:#f4f6fb;color:#10131c}
+html.nx2-tema .ficha-block-label,html.nx2-tema .ficha-card .series-ficha-ep-label,html.nx2-tema .ficha-card .info-cast-label{font-size:30px;font-weight:700}
+html.nx2-tema .fonte-card{border:0;border-radius:16px;background:rgba(255,255,255,.1);padding:14px 16px}
+html.nx2-tema .fonte-card.focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff;transform:scale(1.04)}
+html.nx2-tema .fonte-card.focused .fonte-file{color:#4a5468}
+html.nx2-tema .fonte-audio{font-size:26px}
+html.nx2-tema .fonte-file{font-size:22px}
+html.nx2-tema .ficha-card .cast-name{font-size:24px;font-weight:600}
+html.nx2-tema .ficha-card .cast-role{font-size:21px;color:#a3acbf}
+/* episodios */
+html.nx2-tema .ep-card{width:380px;border:0;border-radius:16px;background:#161a26;padding:0 0 12px;overflow:hidden;transition:transform .16s ease-out}
+html.nx2-tema .ep-card.focused{background:#1f2535;box-shadow:0 0 0 3px #fff;transform:scale(1.05)}
+html.nx2-tema .ep-thumb{border-radius:0}
+html.nx2-tema .ep-name{font-size:24px;font-weight:700;padding:0 14px;margin-top:10px}
+html.nx2-tema .ep-sub{font-size:20px;color:#a3acbf;padding:0 14px}
+.perf-leve html.nx2-tema .info-btn,html.perf-leve.nx2-tema .info-btn,html.perf-leve.nx2-tema .ep-card,html.perf-leve.nx2-tema .fonte-card{transition:none}
+
+/* ===== Etapa 2: player (VOD e ao vivo) ===== */
+html.nx2-tema .vod-osd,html.nx2-tema .player-osd,html.nx2-tema #guide-screen{font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .vod-top{background:linear-gradient(180deg,rgba(7,9,15,.9) 0,rgba(7,9,15,0) 100%);padding:44px 80px 70px}
+html.nx2-tema .vod-title{font-size:44px;font-weight:800;letter-spacing:-.5px}
+html.nx2-tema .vod-subtitle{font-size:26px;color:#cdd3e0}
+html.nx2-tema .vod-badge{font-size:22px;font-weight:600;background:rgba(255,255,255,.16);border-radius:20px;padding:6px 18px}
+html.nx2-tema .vod-bottom{padding:70px 80px 48px;background:linear-gradient(0deg,rgba(7,9,15,.94) 0,rgba(7,9,15,.7) 55%,rgba(7,9,15,0) 100%)}
+html.nx2-tema .vod-current-time{font-size:30px;font-weight:600}
+html.nx2-tema .vod-time-right{font-size:26px;color:#cdd3e0}
+html.nx2-tema .vod-step-badge{background:#fff;color:#10131c;box-shadow:none;font-size:22px;font-weight:700;border-radius:20px;padding:4px 14px}
+html.nx2-tema .vod-seek-track{height:8px;background:rgba(255,255,255,.28)}
+html.nx2-tema .vod-seek-played{background:#fff}
+html.nx2-tema .vod-seek-buffered{background:rgba(255,255,255,.4)}
+html.nx2-tema .vod-seekbar.is-focused .vod-seek-track{height:14px;box-shadow:none;border:0}
+html.nx2-tema .vod-seek-cursor{background:#fff;border:0;box-shadow:0 0 0 6px rgba(255,255,255,.3);width:30px;height:30px;margin-left:-15px;margin-top:-15px}
+html.nx2-tema .vod-cursor-tooltip{background:#f4f6fb;color:#10131c;border:0;font-size:24px;font-weight:700;border-radius:20px;padding:6px 18px;bottom:40px;box-shadow:none}
+html.nx2-tema .vod-tb{width:92px;height:92px;border:0;background:rgba(255,255,255,.16);color:#f4f6fb;transition:transform .15s ease-out}
+html.nx2-tema .vod-tb-skip span{font-size:18px;font-weight:700}
+html.nx2-tema .vod-tb-play{width:116px;height:116px}
+html.nx2-tema .vod-tb-play.is-paused{background:#f4f6fb;color:#10131c;border:0}
+html.nx2-tema .vod-tb.is-focused,html.nx2-tema .vod-tb:hover{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff,0 0 0 8px rgba(255,255,255,.28);transform:scale(1.08)}
+html.nx2-tema .vod-btn,html.nx2-tema .vod-btn-sm,html.nx2-tema .vod-chip{border-radius:34px;font-size:26px;font-weight:600;font-family:inherit}
+html.nx2-tema .vod-btn.is-focused,html.nx2-tema .vod-btn-sm.is-focused,html.nx2-tema .vod-chip.is-focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff}
+html.nx2-tema .vod-skip-btn,html.nx2-tema .osd-skip-btn{background:#f4f6fb;color:#10131c;border:0;border-radius:34px;font-size:28px;font-weight:600;padding:16px 38px}
+html.nx2-tema .vod-skip-btn.is-focused,html.nx2-tema .osd-skip-btn.focused{box-shadow:0 0 0 3px #fff,0 0 0 8px rgba(255,255,255,.28)}
+/* ao vivo */
+html.nx2-tema .player-osd{padding:44px 80px;background:linear-gradient(180deg,rgba(7,9,15,.9) 0,rgba(7,9,15,0) 28%,rgba(7,9,15,0) 70%,rgba(7,9,15,.92) 100%)}
+html.nx2-tema .osd-channel-title{font-size:52px;letter-spacing:-.5px}
+html.nx2-tema .osd-program{font-size:36px;font-weight:600}
+html.nx2-tema .osd-channel-cat{font-size:28px;color:#6cb8ff;font-weight:600}
+html.nx2-tema .osd-desc{font-size:28px}
+html.nx2-tema .osd-badge{font-size:22px;font-weight:600;border-radius:20px;padding:6px 18px}
+html.nx2-tema .osd-badge.live{background:#e5484d}
+html.nx2-tema .time-badge{background:rgba(255,255,255,.16);color:#f4f6fb;border:0}
+html.nx2-tema .osd-progress-fill,html.nx2-tema .osd-progress-bg.prog-canal .osd-progress-fill{background:#fff}
+html.nx2-tema .osd-progress-bg.prog-canal{height:8px}
+html.nx2-tema .osd-status-text{font-size:26px;font-weight:600}
+html.nx2-tema .osd-shortcuts-bar{font-size:21px;color:#cdd3e0}
+html.nx2-tema .osd-shortcuts-bar span{background:rgba(255,255,255,.12);border:0;border-radius:20px;padding:4px 16px}
+html.nx2-tema .osd-source-indicator{font-size:22px;color:#f4f6fb;background:rgba(255,255,255,.14);border-radius:20px}
+
+/* ===== Etapa 2: guia de programacao (EPG) ===== */
+html.nx2-tema #guide-screen{background:#07090f}
+html.nx2-tema .guide-hero{padding:16px 80px 20px;min-height:260px;gap:36px}
+html.nx2-tema .guide-hero-poster{width:170px;height:255px;border-radius:14px}
+html.nx2-tema .guide-hero-title{font-size:60px;letter-spacing:-1px}
+html.nx2-tema .guide-hero-meta{font-size:26px;font-weight:600;color:#cdd3e0}
+html.nx2-tema .guide-hero-overview{font-size:26px;line-height:1.4;max-width:1100px;max-height:4.2em;color:#dde2ec}
+html.nx2-tema .guide-list{padding:4px 60px 28px}
+html.nx2-tema .guide-ruler{height:34px;margin-left:208px}
+html.nx2-tema .guide-ruler-tick{font-size:22px;font-weight:600;color:#a3acbf}
+html.nx2-tema .guide-row{min-height:110px;gap:12px;margin-bottom:10px}
+html.nx2-tema .guide-logo{width:196px;background:#161a26;border:0;border-radius:16px}
+html.nx2-tema .guide-logo img{max-height:84px}
+html.nx2-tema .guide-logo-name{font-size:22px;font-weight:700}
+html.nx2-tema .guide-logo.focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff}
+html.nx2-tema .guide-blocks{height:110px}
+html.nx2-tema .guide-now-line{background:#e5484d}
+html.nx2-tema .guide-prog{background:#161a26;border:0;border-radius:16px;padding:12px 18px}
+html.nx2-tema .guide-prog.now{background:#212838}
+html.nx2-tema .guide-prog.focused{background:#fff;box-shadow:0 0 0 3px #fff}
+html.nx2-tema .guide-prog-title{font-size:26px;font-weight:700}
+html.nx2-tema .guide-prog-time{font-size:21px;font-weight:600;color:#a3acbf}
+html.nx2-tema .guide-prog.focused .guide-prog-title{color:#10131c}
+html.nx2-tema .guide-prog.focused .guide-prog-time{color:#4a5468}
+html.nx2-tema .guide-empty{font-size:22px;color:#a3acbf}
+html.nx2-tema .vod-badge.ends-at{background:rgba(255,255,255,.16);color:#f4f6fb;border:0}
+
+/* ===== Etapa 2: TV ao vivo / catalogos (cabecalho, abas, cartoes) ===== */
+html.nx2-tema .screen{background:#07090f;font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .header{background:transparent;border:0;padding:30px 80px 16px}
+html.nx2-tema .section-badge{font-size:34px;font-weight:800;letter-spacing:-.3px}
+html.nx2-tema .back-pill,html.nx2-tema .search-btn{background:rgba(255,255,255,.14);color:#f4f6fb;border:0;border-radius:34px;font-size:24px;font-weight:600;padding:12px 30px;font-family:inherit;transition:transform .15s ease-out}
+html.nx2-tema .back-pill.focused,html.nx2-tema .search-btn.focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff;transform:scale(1.06)}
+html.nx2-tema .channel-counter{font-size:22px;background:none;color:#a3acbf}
+html.nx2-tema .clock{font-size:40px;font-weight:600;background:none;border:0;color:#cdd3e0}
+html.nx2-tema .categories-bar{background:transparent;height:92px;padding:8px 80px;gap:14px}
+html.nx2-tema .cat-tab{background:rgba(255,255,255,.1);color:#cdd3e0;border:0;border-radius:34px;font-size:26px;font-weight:600;padding:12px 32px;font-family:inherit}
+html.nx2-tema .cat-tab.active{background:rgba(255,255,255,.24);color:#fff}
+html.nx2-tema .cat-tab.focused,html.nx2-tema .cat-tab.active.focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff}
+html.nx2-tema .content-area{padding:20px 80px 16px}
+html.nx2-tema .channels-grid{grid-template-columns:repeat(5,1fr);gap:22px}
+html.nx2-tema .channel-card{background:#161a26;border:0;border-radius:24px;padding:10px 10px 14px;transition:transform .16s ease-out}
+html.nx2-tema .channel-card.focused{background:#1f2535;border:0;box-shadow:0 0 0 3px #fff;transform:scale(1.05)}
+html.nx2-tema .channel-card.is-live .card-media-wrap{background:#10131c;border-radius:16px}
+html.nx2-tema .channel-name{font-size:26px;font-weight:700}
+html.nx2-tema .now-title{font-size:23px;font-weight:600;color:#dde2ec}
+html.nx2-tema .next-title{font-size:20px;color:#a3acbf}
+html.nx2-tema .now-bar{height:6px;border-radius:4px;background:rgba(255,255,255,.28)}
+html.nx2-tema .now-bar span{background:#6cb8ff}
+html.nx2-tema .channels-grid.modo-lista{grid-template-columns:1fr}
+html.nx2-tema .footer-tips{background:transparent;border:0;height:64px;padding:0 80px;font-size:22px;color:#a3acbf}
+html.nx2-tema .tip-item span{background:rgba(255,255,255,.14);color:#f4f6fb;border-radius:14px;padding:3px 14px;font-size:20px;margin-right:8px}
+html.nx2-tema .resume-banner{border-radius:24px}
+html.nx2-tema .resume-play-btn{border-radius:34px;font-size:26px}
+.perf-leve html.nx2-tema .channel-card,html.perf-leve.nx2-tema .channel-card,html.perf-leve.nx2-tema .back-pill,html.perf-leve.nx2-tema .search-btn{transition:none}
+
+/* titulo do cartao focado: ate 2 linhas (nao fica cortado) */
+#nx2 .n2-card.f .n2-nm{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2}
+
+/* ===== Etapa 2b: todas as demais telas (tokens + componentes comuns) ===== */
+html.nx2-tema{--bg-main:#07090f;--bg-surface:#161a26;--bg-card:#161a26;--bg-card-focused:#212838;--accent:#6cb8ff;--focus-border:#fff;--text-main:#f4f6fb;--text-muted:#a3acbf;--text-dim:#8a93a6;--type-tab:26px;--type-card:22px;--type-meta:18px}
+html.nx2-tema body{font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif;background:#07090f}
+html.nx2-tema .modal-content,html.nx2-tema .jogos-hoje-card,html.nx2-tema .tabela-card,html.nx2-tema .ficha-jogo-card,html.nx2-tema .pin-box,html.nx2-tema .vod-modal-box,html.nx2-tema .vod-settings-panel,html.nx2-tema .radios-card{background:#10131c;border:0;border-radius:28px;box-shadow:0 24px 80px rgba(0,0,0,.6)}
+html.nx2-tema .kb-key{background:rgba(255,255,255,.12);color:#f4f6fb;border:0;border-radius:18px;font-size:30px;font-weight:600;font-family:inherit}
+html.nx2-tema .kb-key.focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff;transform:scale(1.06)}
+html.nx2-tema .tv-search-query{font-size:44px;font-weight:600;border-color:rgba(255,255,255,.3);color:#fff}
+html.nx2-tema .tv-search-hint,html.nx2-tema .search-results-info{font-size:22px;color:#a3acbf}
+html.nx2-tema .settings-row,html.nx2-tema .event-card,html.nx2-tema .radio-card,html.nx2-tema .modal-item,html.nx2-tema .tabela-row,html.nx2-tema .jogo-hoje-item,html.nx2-tema .cats-mais-card{background:#161a26;border:0;border-radius:20px;transition:transform .15s ease-out}
+html.nx2-tema .settings-row.focused,html.nx2-tema .event-card.focused,html.nx2-tema .radio-card.focused,html.nx2-tema .modal-item.focused,html.nx2-tema .tabela-row.focused,html.nx2-tema .jogo-hoje-item.focused,html.nx2-tema .cats-mais-card.focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff;transform:scale(1.02)}
+html.nx2-tema .settings-row.focused *,html.nx2-tema .modal-item.focused *,html.nx2-tema .tabela-row.focused *,html.nx2-tema .jogo-hoje-item.focused *,html.nx2-tema .cats-mais-card.focused *{color:#10131c}
+html.nx2-tema .settings-row .s-title,html.nx2-tema .settings-row-title{font-size:30px;font-weight:700}
+html.nx2-tema .settings-row .s-desc,html.nx2-tema .settings-row-desc{font-size:23px;color:#a3acbf}
+html.nx2-tema .settings-row .s-val{font-size:26px;font-weight:600;color:#6cb8ff}
+html.nx2-tema .tv-ajustes-brand{font-size:44px;font-weight:800}
+html.nx2-tema .tv-ajustes-nav-item{background:transparent;border:0;border-radius:24px}
+html.nx2-tema .tv-ajustes-nav-item .nav-title{font-size:28px;font-weight:700}
+html.nx2-tema .tv-ajustes-nav-item .nav-desc{font-size:21px;color:#a3acbf}
+html.nx2-tema .tv-ajustes-nav-item.is-on{background:rgba(255,255,255,.14)}
+html.nx2-tema .tv-ajustes-nav-item.focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff}
+html.nx2-tema .tv-ajustes-nav-item.focused *{color:#10131c}
+html.nx2-tema .tv-ajustes-main h1,html.nx2-tema .tv-ajustes-pagina h1,html.nx2-tema .jogos-hoje-card h1,html.nx2-tema .tabela-card h1,html.nx2-tema .radios-card h1,html.nx2-tema .cats-mais-pagina h1{font-size:54px;font-weight:800;letter-spacing:-1px}
+html.nx2-tema .tv-ajustes-sub,html.nx2-tema .jogos-hoje-dica,html.nx2-tema .listas-hint{font-size:22px;color:#a3acbf}
+html.nx2-tema .jogo-dia-chip,html.nx2-tema .jogo-dia-tabelas,html.nx2-tema .tabela-chip,html.nx2-tema .browse-tab,html.nx2-tema .browse-az-btn,html.nx2-tema .radios-abas .cat-tab{background:rgba(255,255,255,.12);color:#cdd3e0;border:0;border-radius:34px;font-size:24px;font-weight:600;padding:8px 24px;font-family:inherit}
+html.nx2-tema .browse-tab.active,html.nx2-tema .tabela-chip.is-current{background:rgba(255,255,255,.26);color:#fff}
+html.nx2-tema .jogo-dia-chip.focused,html.nx2-tema .jogo-dia-tabelas.focused,html.nx2-tema .tabela-chip.focused,html.nx2-tema .tabela-chip.is-current.focused,html.nx2-tema .browse-tab.focused,html.nx2-tema .browse-tab.active.focused,html.nx2-tema .browse-az-btn.focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff}
+html.nx2-tema .jogo-hoje-nome{font-size:28px;font-weight:700}
+html.nx2-tema .jogo-hoje-info,html.nx2-tema .jogo-hoje-grupo{font-size:22px;color:#a3acbf}
+html.nx2-tema .jogo-hoje-placar{font-size:34px;font-weight:800}
+html.nx2-tema .tabela-row,html.nx2-tema .tabela-head{font-size:24px}
+html.nx2-tema .event-title{font-size:28px;font-weight:700}
+html.nx2-tema .event-meta{font-size:22px;color:#a3acbf}
+html.nx2-tema .home-edit-switch{background:rgba(255,255,255,.2);border-radius:20px}
+html.nx2-tema .home-edit-switch.on{background:#6cb8ff}
+html.nx2-tema .pin-dots span{border-color:#fff}
+html.nx2-tema .parear-code{font-size:96px;font-weight:800;letter-spacing:6px}
+html.nx2-tema .radio-mini{background:#161a26;border:0;border-radius:28px}
+html.nx2-tema .radio-mini-btn{background:rgba(255,255,255,.14);border:0;color:#f4f6fb}
+html.nx2-tema .radio-mini-btn.focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff}
+html.nx2-tema .modal-title{font-size:36px;font-weight:800}
+html.nx2-tema .modal-item{font-size:28px}
+html.nx2-tema .listas-url{font-size:28px;background:#161a26;border:0;border-radius:18px}
+html.nx2-tema .listas-status{font-size:22px}
+
+/* busca */
+html.nx2-tema .tv-search{background:#07090f}
+html.nx2-tema .tv-search-top{padding:40px 80px 12px}
+html.nx2-tema .tv-keyboard,html.nx2-tema .kb-qwerty{gap:12px;padding:10px 0 20px}
+html.nx2-tema .kb-key{height:78px;font-size:32px}
+html.nx2-tema .kb-key.acao{font-size:24px}
+html.nx2-tema .tv-search-query{min-height:72px;border-bottom:3px solid #fff}
+/* busca: teclado e consulta na esquerda, resultados na direita */
+html.nx2-tema #search-modal .tv-search-top{display:grid;grid-template-columns:620px minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr;column-gap:56px;padding:56px 64px 40px 72px}
+html.nx2-tema #search-modal .tv-search-hint{grid-column:1;grid-row:1;font-size:20px;margin:40px 0 18px}
+html.nx2-tema #search-modal .tv-search-query{grid-column:1;grid-row:3;display:flex;align-items:center;min-height:76px;margin:0 0 6px;padding:0 24px 0 78px;border:0;border-radius:42px;background:rgba(255,255,255,.1) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round'><circle cx='11' cy='11' r='7'/><path d='M20 20l-4-4'/></svg>") no-repeat 30px center;font-size:38px}
+html.nx2-tema #search-modal .search-results-info{grid-column:1;grid-row:4;margin:10px 0 18px 24px;font-size:22px}
+html.nx2-tema #search-modal .tv-keyboard{grid-column:1;grid-row:5;gap:8px;padding:0;align-self:start}
+html.nx2-tema #search-modal .kb-key{height:68px;font-size:28px;border-radius:14px}
+html.nx2-tema #search-modal .kb-key.acao{font-size:17px}
+html.nx2-tema #search-modal .search-rows{grid-column:2;grid-row:1/7;gap:30px;padding-top:6px}
+html.nx2-tema #search-modal .search-rows:empty:before{content:"Os resultados aparecem aqui";display:flex;align-items:center;justify-content:center;height:100%;font-size:28px;color:#6b7488}
+html.nx2-tema #search-modal .search-group-title{font-size:28px;font-weight:700;margin:0 0 14px}
+/* radios */
+html.nx2-tema .radios-grid,html.nx2-tema #radios-card-grid{grid-template-columns:repeat(5,1fr);gap:22px}
+html.nx2-tema .radio-card{font-size:24px;font-weight:700;border-radius:24px;padding:14px 10px 18px}
+html.nx2-tema .radio-capa{width:150px;height:150px;border-radius:20px;background:#10131c}
+
+/* canais: horario/restante sempre; 'a seguir' so no cartao focado */
+#nx2 .n2-sub2{font-size:calc(18px*var(--tx,1));color:#9fb4d6;margin-top:2px;min-height:0}
+#nx2 .n2-sub3{display:none;font-size:calc(18px*var(--tx,1));color:#a3acbf;margin-top:2px;min-height:0}
+#nx2 .n2-card.f .n2-sub3{display:block}
+#nx2 .n2-sub2:empty,#nx2 .n2-sub3:empty{display:none !important}
+#nx2 .n2-card.ch .n2-cap .n2-sub{white-space:nowrap}
+
+#nx2 .n2-card.ch.f .n2-nm,#nx2 .n2-card.logo.f .n2-nm{white-space:nowrap;display:block}
+#nx2 .n2-card.ch img,#nx2 .n2-card.logo img{padding:24px 30px 118px}
+
+#nx2 .n2-card.ch img,#nx2 .n2-card.logo img{padding:24px 30px 96px}
+
+/* cartao largo de canal (TV ao vivo) */
+#nx2 .n2-card.chw{background:#161a26;border-radius:22px}
+#nx2 .n2-lg{position:absolute;left:0;top:0;bottom:0;width:170px;display:flex;align-items:center;justify-content:center;background:#10131c;font-size:calc(54px*var(--tx,1));font-weight:800;color:rgba(255,255,255,.35)}
+#nx2 .n2-card.chw .n2-lg img{position:static;width:100%;height:100%;object-fit:contain;padding:22px}
+#nx2 .n2-tx{position:absolute;left:188px;right:16px;top:14px;bottom:30px;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
+#nx2 .n2-ch{font-size:calc(21px*var(--tx,1));font-weight:600;color:#9fb4d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nx2 .n2-pg{font-size:calc(28px*var(--tx,1));font-weight:700;line-height:1.2;margin:2px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nx2 .n2-t2{font-size:calc(20px*var(--tx,1));color:#cdd3e0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nx2 .n2-t3{font-size:calc(20px*var(--tx,1));color:#a3acbf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#nx2 .n2-t2:empty,#nx2 .n2-t3:empty{display:none}
+#nx2 .n2-sy{display:none;font-size:calc(20px*var(--tx,1));line-height:1.25;color:#cdd3e0;margin-top:6px}
+#nx2 .n2-sy div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nx2 .n2-sy i{font-style:normal;font-weight:700;color:#6cb8ff;margin-right:8px}
+#nx2 .n2-card.chw.f .n2-sy{display:block}
+#nx2 .n2-card.chw.f[data-sy] .n2-t3{display:none}
+#nx2 .n2-card.chw .n2-live{left:10px;top:10px;font-size:calc(14px*var(--tx,1));padding:2px 8px;z-index:2}
+#nx2 .cls.aovivo{background:#e5484d;border-color:#e5484d;color:#fff}
+#nx2 .n2-card.chw .n2-prog{left:188px;right:16px;bottom:14px}
+
+/* destaque de canal: logo grande, proximos programas */
+#nx2 .n2-chlogo{position:absolute;left:1120px;top:30px;width:380px;height:260px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);border-radius:28px}
+#nx2 .n2-chlogo img{max-width:80%;max-height:80%;object-fit:contain}
+#nx2 .n2-hprog{display:flex;align-items:center;flex:0 0 auto;max-width:1000px;margin:0 0 26px;font-size:calc(22px*var(--tx,1));font-weight:700;color:#cdd3e0}
+#nx2 .n2-hbar{flex:1 1 auto;height:8px;margin:0 16px;background:rgba(255,255,255,.2);border-radius:4px;overflow:hidden}
+#nx2 .n2-hbar i{display:block;height:100%;background:#6cb8ff;border-radius:4px}
+#nx2 .n2-hprog em{font-style:normal;font-weight:600;color:#9fb4d6;margin-left:20px;white-space:nowrap}
+#nx2 .n2-prox{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:28px;flex:0 0 auto;margin:-4px 0 22px;font-size:calc(23px*var(--tx,1));font-weight:600;color:#f4f6fb;max-width:1050px}
+#nx2 .n2-prox b{grid-column:1/-1;font-weight:700;color:#9fb4d6;margin:0 0 8px;text-transform:uppercase;letter-spacing:1.5px;font-size:calc(17px*var(--tx,1))}
+#nx2 .n2-prox span{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:12px;border-left:3px solid rgba(108,184,255,.55)}
+#nx2 .n2-prox i{display:block;font-style:normal;font-weight:700;color:#6cb8ff;font-size:calc(19px*var(--tx,1));margin-bottom:2px}
+#nx2 .n2-btn{white-space:nowrap}
+
+html.nx2-tema #search-modal #search-native{border:0;border-radius:42px;font-size:38px;font-weight:600}
+html.nx2-tema #search-modal #search-native.focused{box-shadow:0 0 0 3px #fff;background-color:rgba(255,255,255,.16)}
+html.nx2-tema #search-modal #search-query{display:none}
+html.nx2-tema #search-modal .kb-toggle{grid-column:1;grid-row:2;justify-self:start;margin:0 0 16px;font-size:21px;padding:10px 24px}
+html.nx2-tema #search-modal .tv-search-top.kb-oculto{grid-template-columns:minmax(0,1fr)}
+html.nx2-tema #search-modal .tv-search-top.kb-oculto .tv-keyboard{display:none}
+html.nx2-tema #search-modal .tv-search-top.kb-oculto .tv-search-query{max-width:900px}
+html.nx2-tema #search-modal .tv-search-top.kb-oculto .search-rows{grid-column:1;grid-row:5/7}
+
+/* Jogos: pagina cheia, linha em 3 colunas (estado | times e placar | competicao e canal) */
+html.nx2-tema .jogos-hoje-card{width:1760px;max-height:1000px;padding:44px 56px 28px;background:#0b0e16}
+html.nx2-tema #jogos-hoje-list{max-height:700px;padding:4px 6px}
+html.nx2-tema .jogos-hoje-dias{gap:12px;margin-bottom:26px}
+html.nx2-tema .jogo-hoje-item{display:grid;grid-template-columns:200px minmax(0,1fr) 420px;align-items:center;gap:28px;padding:18px 30px;margin-bottom:14px}
+html.nx2-tema .jogo-hoje-estado{display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-size:21px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#9fb4d6}
+html.nx2-tema .jogo-hoje-estado.vivo .jogo-hoje-badge{background:#e5484d;color:#fff;border-radius:8px;padding:4px 12px}
+html.nx2-tema .jogo-hoje-estado.breve{color:#6cb8ff}
+html.nx2-tema .jogo-hoje-estado.fim{color:#9fb4d6}
+html.nx2-tema .jogo-hoje-quando{font-size:20px;font-weight:600;letter-spacing:0;text-transform:none;opacity:.9}
+html.nx2-tema .jogo-hoje-item.focused .jogo-hoje-estado.breve,html.nx2-tema .jogo-hoje-item.focused .jogo-hoje-estado.fim{color:#2a4a78}
+html.nx2-tema .jogo-hoje-item.focused .jogo-hoje-estado.vivo .jogo-hoje-badge{color:#fff}
+html.nx2-tema .jogo-hoje-times{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:22px;align-items:center}
+html.nx2-tema .jogo-hoje-time{gap:16px}
+html.nx2-tema .jogo-hoje-time:first-child{flex-direction:row-reverse;justify-content:flex-start;text-align:right}
+html.nx2-tema .jogo-hoje-time img,html.nx2-tema .jogo-hoje-time .jogo-letra{width:76px;height:76px}
+html.nx2-tema .jogo-hoje-nome{font-size:30px;line-height:1.15}
+html.nx2-tema .jogo-hoje-x{justify-content:center;gap:14px;font-size:30px;color:#6b7488}
+html.nx2-tema .jogo-hoje-placar{font-size:46px;color:#fff;min-width:40px}
+html.nx2-tema .jogo-hoje-item.focused .jogo-hoje-placar{color:#10131c}
+html.nx2-tema .jogo-hoje-info{font-size:23px;line-height:1.3;max-width:none;text-align:right;color:#a3acbf}
+html.nx2-tema .jogo-hoje-item.focused .jogo-hoje-info{color:#3a4258}
+html.nx2-tema .ficha-jogo-card{width:1560px;padding:44px 56px 36px;background:#0b0e16}
+html.nx2-tema .ficha-escudo img,html.nx2-tema .ficha-escudo .jogo-letra{width:170px;height:170px}
+html.nx2-tema .ficha-escudo-nome{font-size:34px;font-weight:700}
+html.nx2-tema .ficha-placar{font-size:104px;font-weight:800;letter-spacing:-1px}
+html.nx2-tema .ficha-meta{font-size:26px;font-weight:600;color:#9fb4d6;letter-spacing:.4px}
+html.nx2-tema .ficha-assistir{background:#fff;color:#10131c;border:0;border-radius:40px;font-size:30px;font-weight:700;padding:14px 40px}
+html.nx2-tema .ficha-col-topo{font-size:30px;font-weight:700}
+html.nx2-tema .ficha-jogador{font-size:27px}
+html.nx2-tema .ficha-camisa{background:rgba(255,255,255,.14);color:#fff;border-radius:10px}
+html.nx2-tema .tabela-card{width:1760px;padding:44px 56px 28px;background:#0b0e16}
+html.nx2-tema .tabela-row{font-size:26px}
+
+/* ===== Jogos (modo nx2): cartao de jogo e destaque ===== */
+#nx2 .n2-card.jg{background:#161a26;border-radius:22px}
+#nx2 .n2-jt{position:absolute;left:22px;right:22px;top:16px;display:flex;align-items:center;gap:12px;height:34px}
+#nx2 .n2-jb{font-size:calc(17px*var(--tx,1));font-weight:800;letter-spacing:.8px;padding:3px 10px;border-radius:7px;background:rgba(255,255,255,.12);color:#cdd3e0;white-space:nowrap}
+#nx2 .n2-jb.vivo{background:#e5484d;color:#fff}
+#nx2 .n2-jb.breve{color:#6cb8ff;background:rgba(108,184,255,.16)}
+#nx2 .n2-jtm{font-size:calc(19px*var(--tx,1));font-weight:700;color:#cdd3e0;white-space:nowrap}
+#nx2 .n2-jl{margin-left:auto;font-size:calc(17px*var(--tx,1));color:#9fb4d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}
+#nx2 .n2-jm{position:absolute;left:18px;right:18px;top:58px;bottom:52px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}
+#nx2 .n2-jx{display:flex;flex-direction:column;align-items:center;min-width:0}
+#nx2 .n2-js{width:96px;height:96px;display:flex;align-items:center;justify-content:center}
+#nx2 .n2-card.jg img,#nx2 .n2-js img{position:static;width:100%;height:100%;object-fit:contain}
+#nx2 .n2-js .jogo-letra{width:84px;height:84px;display:flex;align-items:center;justify-content:center;border-radius:20px;background:#10131c;font-size:calc(38px*var(--tx,1));font-weight:800;color:rgba(255,255,255,.4)}
+#nx2 .n2-jn{margin-top:6px;font-size:calc(20px*var(--tx,1));font-weight:700;text-align:center;line-height:1.15;max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nx2 .n2-card.jg.f .n2-jn{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#nx2 .n2-jp{font-size:calc(44px*var(--tx,1));font-weight:800;padding:0 8px;white-space:nowrap}
+#nx2 .n2-jc{position:absolute;left:22px;right:22px;bottom:14px;font-size:calc(19px*var(--tx,1));font-weight:600;color:#9fb4d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nx2 .n2-chlogo.jg{left:1040px;top:24px;width:660px;height:270px;justify-content:space-around;padding:0 20px;box-sizing:border-box}
+#nx2 .n2-jhx{display:flex;flex-direction:column;align-items:center;width:200px}
+#nx2 .n2-jhx .n2-js{width:150px;height:150px}
+#nx2 .n2-jhx .n2-js .jogo-letra{width:130px;height:130px;font-size:calc(60px*var(--tx,1))}
+#nx2 .n2-jhx .n2-jn{font-size:calc(24px*var(--tx,1));max-width:200px;margin-top:10px}
+#nx2 .n2-jhp{font-size:calc(64px*var(--tx,1));font-weight:800;white-space:nowrap}
+
+/* ===== Tabelas: pagina cheia com painel do time em foco ===== */
+html.nx2-tema .tabela-card{display:grid;grid-template-columns:minmax(0,1fr) 470px;grid-template-rows:auto auto minmax(0,1fr);column-gap:56px;width:1920px;max-width:none;height:1080px;max-height:none;border-radius:0;box-shadow:none;padding:56px 96px 40px;background:#07090f}
+html.nx2-tema .tabela-card h1{grid-column:1/-1;margin:0 0 18px}
+html.nx2-tema .tabela-chips{grid-column:1/-1;padding-bottom:6px;margin-bottom:22px;gap:12px}
+html.nx2-tema .tabela-list{grid-column:1;grid-row:3;max-height:none;min-height:0;padding:4px 6px}
+html.nx2-tema .tabela-grupo{font-size:30px;color:#6cb8ff;padding:20px 8px 10px}
+html.nx2-tema .tabela-row{padding:8px 24px;margin-bottom:8px}
+html.nx2-tema .tabela-head{background:transparent;color:#9fb4d6;font-size:21px;letter-spacing:1px}
+html.nx2-tema .t-pos{font-size:28px;width:64px}
+html.nx2-tema .t-nome{font-size:28px;font-weight:700}
+html.nx2-tema .t-escudo{width:52px;height:52px;background:transparent}
+html.nx2-tema .t-num{font-size:27px;width:78px}
+html.nx2-tema .tabela-row.focused .t-pos{color:#10131c}
+html.nx2-tema .tabela-painel{grid-column:2;grid-row:3;align-self:start;background:#161a26;border-radius:32px;padding:36px 34px 32px;display:flex;flex-direction:column;gap:26px}
+html.nx2-tema .tabela-painel:empty{display:none}
+html.nx2-tema .tp-topo{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+html.nx2-tema .tp-escudo{width:190px;height:190px;display:flex;align-items:center;justify-content:center}
+html.nx2-tema .tp-escudo img{width:100%;height:100%;object-fit:contain}
+html.nx2-tema .tp-escudo .jogo-letra{width:160px;height:160px;display:flex;align-items:center;justify-content:center;border-radius:36px;background:#10131c;font-size:76px;font-weight:800;color:rgba(255,255,255,.4)}
+html.nx2-tema .tp-nome{font-size:38px;font-weight:800;line-height:1.15}
+html.nx2-tema .tp-pos{font-size:24px;font-weight:700;color:#6cb8ff;letter-spacing:.5px}
+html.nx2-tema .tp-grade{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+html.nx2-tema .tp-cel{background:#10131c;border-radius:18px;padding:14px 8px;text-align:center;display:flex;flex-direction:column;gap:2px}
+html.nx2-tema .tp-cel b{font-size:38px;font-weight:800}
+html.nx2-tema .tp-cel span{font-size:19px;color:#9fb4d6;font-weight:600}
+html.nx2-tema .tp-apr{display:grid;grid-template-columns:1fr auto;align-items:baseline;row-gap:10px;font-size:22px;color:#9fb4d6;font-weight:600}
+html.nx2-tema .tp-apr b{font-size:34px;color:#fff}
+html.nx2-tema .tp-barra{grid-column:1/-1;height:10px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden}
+html.nx2-tema .tp-barra i{display:block;height:100%;background:#6cb8ff;border-radius:6px}
+
+/* ===== Busca (modo nx2 sobre a home): teclado no topo-esquerdo, destaque e fileiras por baixo ===== */
+html.nx2-busca #nx2 .n2-rail{display:none}
+html.nx2-busca #nx2 .n2-btns{display:none}
+html.nx2-busca #nx2 .n2-hero{left:790px;width:1000px}
+html.nx2-busca-res #nx2 .n2-hero{left:170px;width:1050px}
+html.nx2-busca #search-modal.modal-overlay-bg,html.nx2-busca #search-modal .tv-search{background:transparent}
+html.nx2-busca #search-modal.modal-overlay-bg{pointer-events:none}
+html.nx2-busca-res #search-modal .tv-search-top{opacity:0}
+html.nx2-tema.nx2-busca #search-modal .tv-search-top{position:absolute;left:170px;top:56px;width:580px;height:auto;display:flex;flex-direction:column;padding:0;overflow:visible}
+html.nx2-tema.nx2-busca #search-modal #search-results-grid,html.nx2-tema.nx2-busca #search-modal .tv-search-hint,html.nx2-tema.nx2-busca #search-modal .search-results-info{display:none}
+html.nx2-tema.nx2-busca #search-modal .kb-toggle{margin:0 0 14px;font-size:20px;padding:8px 22px}
+html.nx2-tema.nx2-busca #search-modal #search-native{display:block;width:100%;min-height:72px;margin:0 0 14px;padding:0 24px 0 74px;font-size:34px}
+html.nx2-tema.nx2-busca #search-modal .tv-keyboard{display:grid;gap:8px}
+html.nx2-tema.nx2-busca #search-modal .tv-search-top.kb-oculto .tv-keyboard{display:none}
+html.nx2-tema.nx2-busca #search-modal .kb-key{height:66px;font-size:27px;border-radius:14px}
+html.nx2-tema.nx2-busca #search-modal .kb-key.acao{font-size:16px}
+html.nx2-tema.nx2-busca #search-modal .kb-toggle{order:1;align-self:flex-start}
+html.nx2-tema.nx2-busca #search-modal #search-native{order:2}
+html.nx2-tema.nx2-busca #search-modal .tv-keyboard{order:3}
+
+/* On Demand: cartao de categoria (mosaico de capas) */
+#nx2 .n2-card.cat{background:#161c2a}
+#nx2 .n2-card.cat .n2-cm{position:absolute;left:0;top:0;right:0;bottom:0;display:flex}
+#nx2 .n2-card.cat .n2-cm img{position:static;flex:1 1 0;min-width:0;width:auto;height:100%;object-fit:cover}
+#nx2 .n2-card.cat .n2-cap{padding:70px 18px 16px}
+#nx2 .n2-card.cat .n2-nm{font-size:calc(30px*var(--tx,1))}
+
+/* On Demand: abas por categoria */
+#nx2 .n2-tabs{display:none;position:absolute;left:170px;top:30px;z-index:4;gap:10px;transition:opacity .25s ease-out}
+html.nx2-od #nx2 .n2-tabs{display:flex}
+html.nx2-od #nx2 .n2-hero{top:108px;height:510px}
+#nx2 .n2-tab{font-size:calc(24px*var(--tx,1));font-weight:600;color:#aab2c5;padding:8px 22px;border-radius:30px;background:rgba(255,255,255,.08);transition:background .16s ease-out,color .16s ease-out}
+#nx2 .n2-tab.on{color:#fff;background:rgba(255,255,255,.2)}
+#nx2 .n2-tab.f{color:#0b0f18;background:#fff}
+
+#nx2 .n2-meta .cont{flex:0 0 100%;display:flex;align-items:center;margin:14px 0 0;font-size:calc(24px*var(--tx,1));color:#aab2c5}
+#nx2 .n2-meta .cont-bar{width:260px;height:6px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden;margin-right:18px;flex:none}
+#nx2 .n2-meta .cont-bar i{display:block;height:100%;background:#7ab8ff;border-radius:3px}
+#nx2 .n2-meta .cont-t b{color:#fff;font-weight:600}
+#nx2 .n2-meta .cont-r{margin-left:18px;padding-left:18px;border-left:1px solid rgba(255,255,255,.3)}
+
+/* Menu de opcoes (segurar OK) e aviso */
+#nx2 .n2-menu{display:none;position:absolute;left:50%;top:50%;width:620px;margin:-180px 0 0 -310px;z-index:20;padding:26px;border-radius:26px;background:rgba(18,22,31,.97);box-shadow:0 24px 80px rgba(0,0,0,.6)}
+#nx2 .n2-menu.on{display:block}
+#nx2 .n2-mt{font-size:calc(26px*var(--tx,1));font-weight:700;color:#cdd3e0;margin:0 8px 16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#nx2 .n2-mi{font-size:calc(28px*var(--tx,1));font-weight:600;padding:16px 22px;border-radius:16px;color:#f4f6fb}
+#nx2 .n2-mi.f{background:#fff;color:#0b0f18}
+#nx2 .n2-toast{position:absolute;left:50%;bottom:44px;transform:translate3d(-50%,12px,0);z-index:21;padding:14px 28px;border-radius:40px;background:rgba(18,22,31,.95);color:#fff;font-size:calc(24px*var(--tx,1));font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s ease-out,transform .2s ease-out}
+#nx2 .n2-toast.on{opacity:1;transform:translate3d(-50%,0,0)}
+
+/* Estrela de favorito no cartao */
+#nx2 .n2-star{position:absolute;right:10px;top:10px;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.62);color:#ffc83d;font-size:calc(24px*var(--tx,1));line-height:38px;text-align:center;z-index:3}
+/* Radios */
+#nx2 .n2-chlogo.rad{font-size:calc(96px*var(--tx,1));font-weight:800;color:rgba(255,255,255,.35)}
+#nx2 .n2-live.ar{background:#2fbf71;color:#04210f}
+#nx2 .n2-ph.rd{flex-direction:column;gap:10px;color:#fff;padding-bottom:70px;box-sizing:border-box}
+#nx2 .n2-ph.rd .i{width:calc(44px*var(--tx,1));height:calc(44px*var(--tx,1));stroke:rgba(255,255,255,.55);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#nx2 .n2-ph.rd b{font-size:calc(46px*var(--tx,1));font-weight:800;letter-spacing:-.5px;color:rgba(255,255,255,.92);line-height:1}
+#nx2 .n2-chlogo.rad .n2-ph.rd{position:absolute;border-radius:28px;padding-bottom:0}
+#nx2 .n2-chlogo.rad .n2-ph.rd b{font-size:calc(72px*var(--tx,1))}
+#nx2 .n2-chlogo.rad .n2-ph.rd .i{width:calc(56px*var(--tx,1));height:calc(56px*var(--tx,1))}
+/* Ajustes (visual novo) */
+html.nx2-tema #settings-screen,html.nx2-tema #home-edit-screen,html.nx2-tema #listas-screen,html.nx2-tema #oficial-screen{background:#07090f;font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .tv-ajustes-nav-wrap{background:#07090f;border-right:0;padding:56px 24px 36px 90px;width:520px}
+html.nx2-tema .tv-ajustes-brand{font-size:56px;margin-bottom:40px;letter-spacing:-1px}
+html.nx2-tema .tv-ajustes-nav{gap:8px}
+html.nx2-tema .tv-ajustes-nav-item{display:flex;align-items:center;padding:16px 24px;border-radius:999px}
+html.nx2-tema .tv-ajustes-nav-item .nav-title{font-size:30px}
+html.nx2-tema .tv-ajustes-nav-item .nav-desc{font-size:20px;margin-top:2px}
+html.nx2-tema .aj-i{width:38px;height:38px;margin-right:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+html.nx2-tema .tv-ajustes-nav-item.focused{transform:scale(1.03)}
+html.nx2-tema .tv-ajustes-main{padding:56px 90px 40px 40px}
+html.nx2-tema .tv-ajustes-main h1{font-size:64px;margin-bottom:6px}
+html.nx2-tema .tv-ajustes-sub{font-size:26px;margin-bottom:30px}
+html.nx2-tema .settings-row.aj-row{justify-content:flex-start;gap:0;min-height:104px;padding:16px 30px;margin-bottom:14px;background:#12161f}
+html.nx2-tema .settings-row.aj-row .aj-i{width:44px;height:44px;margin-right:28px;color:#8fa3c4}
+html.nx2-tema .settings-row.aj-row.focused .aj-i{color:#10131c}
+html.nx2-tema .aj-tx{flex:1;min-width:0}
+html.nx2-tema .settings-row.aj-row .s-title{font-size:31px}
+html.nx2-tema .settings-row.aj-row .s-desc{font-size:22px;margin-top:4px}
+html.nx2-tema .aj-val{display:flex;align-items:center;gap:12px;margin-left:24px}
+html.nx2-tema .aj-val > span{font-size:26px;font-weight:600;color:#a3acbf}
+html.nx2-tema .aj-sw{display:block;width:84px;height:46px;border-radius:23px;background:#3a4256;position:relative;flex:none;transition:background .15s ease-out}
+html.nx2-tema .aj-sw b{position:absolute;left:5px;top:5px;width:36px;height:36px;border-radius:50%;background:#fff;transition:transform .15s ease-out}
+html.nx2-tema .aj-sw.on{background:#2f9e5b}
+html.nx2-tema .aj-sw.on b{transform:translate3d(38px,0,0)}
+html.nx2-tema .settings-row.aj-row.focused .aj-sw{background:#c3c9d6}
+html.nx2-tema .settings-row.aj-row.focused .aj-sw.on{background:#2f9e5b}
+html.nx2-tema .aj-val > .aj-ch{padding:8px 20px;border-radius:999px;font-size:24px;font-weight:600;background:rgba(255,255,255,.08);color:#a3acbf}
+html.nx2-tema .aj-val > .aj-ch.on{background:#f4f6fb;color:#10131c}
+html.nx2-tema .settings-row.aj-row.focused .aj-val > .aj-ch{background:rgba(16,19,28,.1);color:#4a5266}
+html.nx2-tema .settings-row.aj-row.focused .aj-val > .aj-ch.on{background:#10131c;color:#fff}
+html.nx2-tema .aj-go{width:34px;height:34px;stroke:#8fa3c4;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+html.nx2-tema .settings-row.aj-row.focused .aj-go{stroke:#10131c}
+html.nx2-tema .settings-row.aj-row.focused .aj-val > span:not(.aj-ch){color:#4a5266}
+html.nx2-tema .settings-ver{font-size:20px;color:#6c7488}
+html.nx2-tema .settings-row.aj-row.focused{background:#fff}
+/* Ligar com o celular (visual novo) */
+.n2p-only{display:none}
+html.nx2-tema .n2p-only{display:block}
+html.nx2-tema #parear-screen{background:#07090f;font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .parear-tv{gap:110px;padding:80px 170px}
+html.nx2-tema .parear-tv-qrbox{width:560px;height:560px;padding:30px;border-radius:40px;background:#fff;box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 10px rgba(255,255,255,.06)}
+html.nx2-tema .parear-kicker{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;letter-spacing:2px;color:#6cb8ff}
+html.nx2-tema .parear-kicker:before{content:"";width:28px;height:2px;background:#6cb8ff}
+html.nx2-tema .parear-tv-side h1{font-size:72px;font-weight:800;letter-spacing:-1px;line-height:1.06;margin-bottom:14px}
+html.nx2-tema .parear-hint{font-size:26px;color:#a3acbf;margin-bottom:26px}
+html.nx2-tema .parear-hint-cmd{display:none}
+html.nx2-tema .parear-passos{list-style:none;margin:0 0 30px;padding:0}
+html.nx2-tema .parear-passos li{display:flex;align-items:center;font-size:28px;font-weight:600;color:#e6eaf3;margin-bottom:14px}
+html.nx2-tema .parear-passos b{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.14);font-size:24px;margin-right:20px;flex:none}
+html.nx2-tema .parear-lbl{font-size:20px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:#8a93a8;margin-bottom:10px}
+html.nx2-tema .parear-code{display:inline-block;font:800 80px/1 Inter,system-ui,sans-serif;letter-spacing:.2em;padding:18px 36px 18px 46px;border-radius:24px;background:#12161f;color:#7dffb3;margin:0 0 26px}
+html.nx2-tema .parear-status{display:flex;align-items:center;font-size:26px;font-weight:600;color:#e6eaf3;margin-bottom:34px}
+html.nx2-tema .parear-status:before{content:"";width:14px;height:14px;border-radius:50%;background:#2fbf71;margin-right:16px;flex:none;animation:n2pp 1.4s ease-in-out infinite}
+@keyframes n2pp{0%,100%{opacity:1}50%{opacity:.25}}
+html.nx2-tema .parear-keys{display:flex}
+html.nx2-tema .parear-keys span{display:flex;align-items:center;height:60px;padding:0 30px 0 8px;margin-right:18px;border-radius:30px;background:rgba(255,255,255,.14);font-size:24px;font-weight:600;color:#f4f6fb}
+html.nx2-tema .parear-keys b{display:flex;align-items:center;height:44px;padding:0 18px;margin-right:16px;border-radius:22px;background:#f4f6fb;color:#10131c;font-size:20px;font-weight:800;letter-spacing:.5px}
+/* Listas oficiais / Minhas listas / Editar inicio (visual novo) */
+html.nx2-tema .settings-inner{padding:56px 170px 40px}
+html.nx2-tema .settings-inner h1{font-size:64px;font-weight:800;letter-spacing:-1px;margin-bottom:8px}
+html.nx2-tema .listas-hint{font-size:24px;color:#a3acbf;margin-bottom:22px;max-width:1300px}
+html.nx2-tema .listas-url{margin:0 0 14px;padding:16px 28px;border-radius:18px;background:#12161f;font-size:25px;color:#a3acbf;border:0}
+html.nx2-tema .listas-status{font-size:24px;color:#7dffb3;min-height:32px;margin-bottom:14px}
+html.nx2-tema .oficial-progress-bg{background:#1c2230;border-radius:8px}
+html.nx2-tema .oficial-progress-fill{background:#6cb8ff;border-radius:8px}
+html.nx2-tema .settings-row.aj-row .aj-tx .s-desc{white-space:normal}
+html.nx2-tema .settings-row.focused .s-desc,html.nx2-tema .settings-row.focused .settings-row-desc{color:#4a5266}
+/* PIN, cartao do Xtream (visual novo) */
+html.nx2-tema #pin-screen{background:#07090f;font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .pin-box{background:transparent;box-shadow:none;margin-top:90px}
+html.nx2-tema .pin-ic{display:flex !important;align-items:center;justify-content:center;width:96px;height:96px;margin:0 auto 22px;border-radius:50%;background:rgba(255,255,255,.1)}
+html.nx2-tema .pin-ic svg{width:46px;height:46px;stroke:#f4f6fb;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+html.nx2-tema .pin-box h2{font-size:56px;font-weight:800;letter-spacing:-1px}
+html.nx2-tema .pin-box #pin-prompt{font-size:26px;color:#a3acbf}
+html.nx2-tema .pin-dots{display:flex;justify-content:center;gap:26px;letter-spacing:0;margin:34px 0 38px;height:30px}
+html.nx2-tema .pin-dots i{display:block;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.18);transition:transform .15s ease-out,background .15s ease-out}
+html.nx2-tema .pin-dots i.on{background:#f4f6fb;transform:scale(1.15)}
+html.nx2-tema .pin-pad{max-width:520px;gap:16px}
+html.nx2-tema .pin-pad .kb-key{height:92px;border-radius:46px;font-size:36px;font-weight:700;background:rgba(255,255,255,.12);color:#f4f6fb;border:0}
+html.nx2-tema .pin-pad .kb-key.focused{background:#fff;color:#10131c;transform:scale(1.06);box-shadow:0 0 0 3px #fff}
+html.nx2-tema .xtream-progress{background:rgba(5,7,12,.8)}
+html.nx2-tema .xtream-progress-card{width:860px;padding:44px 52px;border-radius:32px;background:#10131c;box-shadow:0 30px 90px rgba(0,0,0,.6);font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .xtream-progress-kick{font-size:20px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#6cb8ff;margin-bottom:12px}
+html.nx2-tema .xtream-progress-title{font-size:44px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px}
+html.nx2-tema .xtream-progress-msg{font-size:24px;color:#a3acbf;margin-bottom:28px}
+html.nx2-tema .xtream-progress-card .xtream-progress-bar-bg{height:14px;border-radius:7px;background:#1c2230;margin-bottom:16px}
+html.nx2-tema .xtream-progress-fill{background:#6cb8ff;border-radius:7px}
+html.nx2-tema .xtream-progress-pct{font-size:24px;font-weight:700;color:#f4f6fb}
+/* Mini player de radio (visual novo) */
+html.nx2-tema .radio-mini{gap:10px;padding:8px 12px 8px 14px;border-radius:999px;background:rgba(22,26,38,.94);box-shadow:0 10px 40px rgba(0,0,0,.5);font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .radio-mini.flutua{top:30px;right:48px}
+html.nx2-tema .radio-mini-btn{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.12);color:#f4f6fb;border:0;transition:transform .15s ease-out}
+html.nx2-tema .radio-mini-btn svg{width:26px;height:26px}
+html.nx2-tema .radio-mini-btn.radio-play{background:#f4f6fb;color:#10131c}
+html.nx2-tema .radio-mini-btn.focused{background:#fff;color:#10131c;box-shadow:0 0 0 3px #fff;transform:scale(1.1)}
+html.nx2-tema .radio-mini-btn#radio-timer{width:auto;min-width:56px;padding:0 18px;border-radius:28px;font-size:20px;font-weight:600}
+html.nx2-tema .radio-mini-logo{width:48px;height:48px;border-radius:50%;background:#1c2230;margin-left:2px}
+html.nx2-tema .radio-mini-nome{max-width:300px;font-size:24px;font-weight:700;padding:0 6px}
+html.nx2-tema .radio-mini-estado{font-size:18px;font-weight:600;color:#7dffb3;padding:0 6px}
+html.nx2-tema .radio-mini-estado.erro{color:#ff8b8b}
+/* Ficha (filme/serie): fundo opaco, sem barra de rolagem, mini player fora do titulo */
+html.nx2-tema #info-panel .info-panel-backdrop,html.nx2-tema #series-screen .series-backdrop{background:#07090f}
+html.nx2-tema #info-panel .info-panel-backdrop::after,html.nx2-tema #series-screen .series-backdrop::after{background:linear-gradient(90deg,#07090f 0,rgba(7,9,15,.98) 52%,rgba(7,9,15,.93) 64%,rgba(7,9,15,.74) 100%),linear-gradient(0deg,#07090f 0,rgba(7,9,15,0) 38%)}
+html.nx2-tema #series-screen.ep-list-active .series-backdrop::after{background:linear-gradient(90deg,#07090f 0,rgba(7,9,15,.93) 45%,rgba(7,9,15,.86) 100%),linear-gradient(180deg,rgba(7,9,15,0) 55%,#07090f 100%)}
+/* Ficha: rotulos, fontes, creditos, elenco, temporadas no padrao nx2 */
+html.nx2-tema .fonte-card,html.nx2-tema .fonte-card *,html.nx2-tema .pill,html.nx2-tema .cast-card,html.nx2-tema .ficha-credit{font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .ficha-source-grid{gap:16px;grid-template-columns:repeat(4,1fr)}
+html.nx2-tema .fonte-card{padding:16px 20px;background:rgba(255,255,255,.09);transition:transform .15s ease-out}
+html.nx2-tema .fonte-n{margin:0 0 4px;font-size:18px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#6cb8ff}
+html.nx2-tema .fonte-card.focused .fonte-n{color:#3b6fe0}
+html.nx2-tema .fonte-audio{font-size:28px;font-weight:700}
+html.nx2-tema .ficha-block-label,html.nx2-tema .ficha-card .series-ficha-ep-label,html.nx2-tema .ficha-card .info-cast-label{margin-bottom:16px}
+html.nx2-tema .ficha-fontes-block{margin-top:34px}
+html.nx2-tema .ficha-card .info-cast-block{margin-top:34px}
+html.nx2-tema .ficha-credits{gap:6px;margin-top:6px}
+html.nx2-tema .ficha-credit span{width:150px;font-size:22px;color:#8b95aa}
+html.nx2-tema .ficha-credit b{font-weight:600;color:#f4f6fb}
+html.nx2-tema .info-panel-cast{gap:26px;padding:10px 12px 14px}
+html.nx2-tema .cast-card{width:150px}
+html.nx2-tema .cast-card img,html.nx2-tema .cast-placeholder{width:112px;height:112px;margin-bottom:12px;background:#1c2230}
+html.nx2-tema .cast-card.focused{outline:0;transform:scale(1.07)}
+html.nx2-tema .cast-card.focused img,html.nx2-tema .cast-card.focused .cast-placeholder{box-shadow:0 0 0 4px #fff}
+html.nx2-tema .cast-placeholder{color:#cdd3e0;font-size:34px}
+html.nx2-tema .pill{display:flex;align-items:center;justify-content:center;line-height:1;white-space:nowrap;box-sizing:border-box;height:56px;padding:0 28px;border:0;border-radius:28px;background:rgba(255,255,255,.12);color:#f4f6fb;font-size:24px;font-weight:600}
+html.nx2-tema .pill.active{background:rgba(255,255,255,.3);color:#fff}
+html.nx2-tema .pill.focused,html.nx2-tema .pill.active.focused{background:#fff;color:#10131c;box-shadow:0 0 0 4px rgba(255,255,255,.3);transform:scale(1.06)}
+html.nx2-tema .series-ficha-seasons{gap:16px;padding:12px 12px;margin:6px -12px 0}
+html.nx2-tema .series-ficha-seasons .pill{font-size:26px;padding:0 32px}
+html.nx2-tema #info-panel,html.nx2-tema #info-panel *,html.nx2-tema #series-screen,html.nx2-tema #series-screen *{scrollbar-width:none}
+html.nx2-tema #info-panel::-webkit-scrollbar,html.nx2-tema #info-panel *::-webkit-scrollbar,html.nx2-tema #series-screen::-webkit-scrollbar,html.nx2-tema #series-screen *::-webkit-scrollbar{display:none;width:0;height:0}
+html.nx2-ficha .radio-mini.flutua{display:none !important}
+/* Barra "Tocando agora" */
+#nx2 .n2-np{position:absolute;right:224px;top:18px;z-index:6;display:none;align-items:center;padding:10px 14px 10px 12px;border-radius:999px;background:rgba(22,26,38,.96);box-shadow:0 12px 44px rgba(0,0,0,.6);transition:transform .16s ease-out}
+#nx2 .n2-np.on{display:flex}
+#nx2 .n2-np.foco{box-shadow:0 12px 44px rgba(0,0,0,.6),0 0 0 3px rgba(255,255,255,.35)}
+#nx2 .np-logo{position:relative;width:64px;height:64px;border-radius:50%;overflow:hidden;background:#1c2230;flex:none;margin-right:16px}
+#nx2 .np-logo img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;padding:6px}
+#nx2 .np-logo .n2-ph.rd{padding-bottom:0;gap:0;border-radius:50%}
+#nx2 .np-logo .n2-ph.rd .i{display:none}
+#nx2 .np-logo .n2-ph.rd b{font-size:calc(24px*var(--tx,1))}
+#nx2 .np-tx{display:flex;flex-direction:column;justify-content:center;width:240px;margin-right:14px;min-width:0;position:relative}
+#nx2 .np-tx b{font-size:calc(24px*var(--tx,1));font-weight:700;padding-right:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nx2 .np-tx span{font-size:calc(19px*var(--tx,1));color:#a3acbf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#nx2 .np-eq{position:absolute;right:0;top:4px;display:flex;align-items:flex-end;height:18px}
+#nx2 .np-eq u{display:block;width:4px;height:100%;margin-left:3px;border-radius:2px;background:#2fbf71;transform-origin:50% 100%;animation:n2eq 1s ease-in-out infinite}
+#nx2 .np-eq u:nth-child(2){animation-delay:.25s}
+#nx2 .np-eq u:nth-child(3){animation-delay:.5s}
+@keyframes n2eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+.perf-leve #nx2 .np-eq u,html.perf-leve #nx2 .np-eq u{animation:none;transform:scaleY(.6)}
+#nx2 .np-b{display:flex;align-items:center;justify-content:center;height:56px;min-width:56px;margin-left:8px;border-radius:30px;background:rgba(255,255,255,.12);color:#f4f6fb;font-size:calc(20px*var(--tx,1));font-weight:600;transition:transform .15s ease-out}
+#nx2 .np-b svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#nx2 .np-b i{font-style:normal;margin-left:8px}
+#nx2 .np-b.t{padding:0 14px}
+#nx2 .np-b.p{background:#f4f6fb;color:#10131c}
+#nx2 .np-b.f{background:#fff;color:#10131c;transform:scale(1.1);box-shadow:0 0 0 3px #fff}
+html.nx2-ficha #nx2 .n2-np{display:none !important}
+html.nx2-vis .radio-mini.flutua{display:none !important}
+/* Barra no topo: abre espaco no destaque */
+html.nx2-np #nx2 .n2-hero{top:100px;height:510px}
+html.nx2-np #nx2 .n2-chlogo{top:118px}
+html.nx2-np #nx2 .n2-chlogo.jg{top:112px}
+html.nx2-np.nx2-od #nx2 .n2-hero{top:150px;height:462px}
+/* Mini player antigo (telas de fora do visual novo) com o mesmo desenho da barra */
+html.nx2-tema .radio-mini{padding:10px 14px 10px 12px;gap:0}
+html.nx2-tema .radio-mini.flutua{top:18px;right:224px}
+html.nx2-tema .radio-mini-logo{order:0;width:64px;height:64px;margin:0 16px 0 0;object-fit:contain;padding:6px;box-sizing:border-box}
+html.nx2-tema .radio-mini-texto{order:1;width:240px;margin-right:14px}
+html.nx2-tema .radio-mini-nome{max-width:240px;padding:0;font-size:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.nx2-tema .radio-mini-estado{padding:0;font-size:19px;color:#a3acbf;margin-top:2px}
+html.nx2-tema .radio-mini-estado.erro{color:#ff8b8b}
+html.nx2-tema #radio-prev{order:2}
+html.nx2-tema #radio-toggle{order:3}
+html.nx2-tema #radio-next{order:4}
+html.nx2-tema #radio-lista{order:5}
+html.nx2-tema #radio-timer{order:6}
+html.nx2-tema #radio-stop{order:7}
+html.nx2-tema .radio-mini-btn{width:60px;height:60px;margin-left:10px}
+html.nx2-tema .radio-mini-btn svg{width:28px;height:28px}
+html.nx2-tema .radio-mini-btn#radio-timer{width:auto;min-width:60px}
+html.nx2-tema #series-ep-count{margin-left:10px;font-size:24px;font-weight:500;color:#8b95aa}
+html.nx2-tema #series-ep-count:not(:empty)::before{content:"\00B7  "}
+/* Todos os episodios (lista completa) */
+html.nx2-tema .series-ep-view{padding:64px 80px 40px;gap:26px;font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .series-ep-view .back-pill{align-self:flex-start;flex:none}
+html.nx2-tema .series-ep-heading{font-size:64px;font-weight:800;letter-spacing:-1px;line-height:1.05}
+html.nx2-tema .series-filters{display:flex;flex-direction:row;flex-wrap:wrap;gap:14px 36px;align-items:center}
+html.nx2-tema .series-ep-view .pill{height:56px;display:flex;align-items:center}
+html.nx2-tema .series-episodes{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:max-content;gap:30px;align-content:start;overflow-x:hidden;overflow-y:auto;padding:18px 16px 40px;margin:0 -16px;scrollbar-width:none}
+html.nx2-tema .series-episodes::-webkit-scrollbar{display:none}
+html.nx2-tema .series-episodes .ep-card{width:auto;min-width:0}
+html.nx2-tema .series-episodes .ep-name{font-size:26px;margin-top:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.nx2-tema .series-episodes .ep-sub{font-size:22px;margin-top:4px;padding-bottom:6px}
+html.nx2-tema .series-episodes .ep-progress{margin:8px 14px 0;height:6px}
+
+/* Lista completa: cartoes com numero, duracao e sinopse */
+html.nx2-tema .ep-num{display:none}
+html.nx2-tema .series-episodes .ep-card{position:relative;background:rgba(255,255,255,.07)}
+html.nx2-tema .series-episodes .ep-num{display:flex;position:absolute;left:14px;top:14px;min-width:46px;height:46px;padding:0 12px;align-items:center;justify-content:center;border-radius:23px;background:rgba(7,9,15,.78);color:#fff;font-size:24px;font-weight:800;box-sizing:border-box}
+html.nx2-tema .series-episodes .ep-card.focused .ep-num{background:#fff;color:#10131c}
+html.nx2-tema .series-episodes .ep-card.focused{background:#1f2535}
+html.nx2-tema .series-episodes .ep-sinopse{display:none}
+html.nx2-tema .series-episodes .ep-body{padding:0 16px 8px}
+html.nx2-tema .series-episodes .ep-name,html.nx2-tema .series-episodes .ep-sub{padding:0}
+html.nx2-tema .series-ep-view{background:transparent}
+
+/* Detalhe do episodio focado (sinopse completa) */
+html.nx2-tema .ep-detalhe{display:none}
+html.nx2-tema .ep-detalhe.on{display:block;position:absolute;left:80px;right:80px;bottom:30px;z-index:3;padding:22px 34px 24px;border-radius:28px;background:rgba(22,26,38,.97);box-shadow:0 18px 60px rgba(0,0,0,.65)}
+html.nx2-tema .ep-detalhe .ed-t{font-size:32px;font-weight:800;line-height:1.15}
+html.nx2-tema .ep-detalhe .ed-m{font-size:22px;font-weight:600;color:#6cb8ff;margin-top:4px}
+html.nx2-tema .ep-detalhe .ed-p{font-size:25px;line-height:1.4;color:#dde2ec;margin-top:10px;max-height:5.6em;overflow:hidden}
+html.nx2-tema .series-episodes{padding-bottom:240px;scroll-padding-bottom:240px}
+
+/* Categorias (mais categorias do Ao vivo) */
+html.nx2-tema #cats-mais-screen{background:#07090f;font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .cats-mais-pagina{padding:70px 80px 40px}
+html.nx2-tema .cats-mais-pagina h1{font-size:64px;font-weight:800;letter-spacing:-1px;margin:0 0 10px}
+html.nx2-tema .cats-mais-pagina .listas-hint{font-size:24px;color:#a3acbf;margin:0 0 30px}
+html.nx2-tema .cats-mais-grid{grid-template-columns:repeat(4,1fr);gap:26px;padding:14px 16px 40px;margin:0 -16px;scrollbar-width:none}
+html.nx2-tema .cats-mais-grid::-webkit-scrollbar{display:none}
+html.nx2-tema .cats-mais-card{position:relative;height:188px;min-height:0;padding:0 28px;border-radius:26px;justify-content:flex-end;padding-bottom:26px;background:linear-gradient(160deg,hsl(var(--h,220),38%,22%) 0,#141824 78%);overflow:hidden}
+html.nx2-tema .cats-mais-ic{position:absolute;left:28px;top:24px;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.16);font-size:30px;font-weight:800;color:#fff}
+html.nx2-tema .cats-mais-nome{font-size:32px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.nx2-tema .cats-mais-n{font-size:22px;color:#cdd3e0;margin-top:6px}
+html.nx2-tema .cats-mais-card.focused{background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.3);transform:scale(1.04)}
+html.nx2-tema .cats-mais-card.focused .cats-mais-ic{background:#10131c;color:#fff}
+html.nx2-tema .cats-mais-card.focused .cats-mais-ic,html.nx2-tema .cats-mais-card.focused .cats-mais-ic *{color:#fff}
+/* A-Z / grades de titulos: cartoes de poster no padrao nx2 */
+html.nx2-tema .channel-card:not(.is-live){background:transparent;padding:0 0 6px;border-radius:20px}
+html.nx2-tema .channel-card:not(.is-live) .card-media-wrap{border-radius:18px;overflow:hidden;background:#161a26;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+html.nx2-tema .channel-card:not(.is-live) .vod-poster{border-radius:0}
+html.nx2-tema .channel-card:not(.is-live).focused{background:transparent;box-shadow:none;transform:scale(1.05)}
+html.nx2-tema .channel-card:not(.is-live).focused .card-media-wrap{box-shadow:0 0 0 4px #fff,0 16px 40px rgba(0,0,0,.6)}
+html.nx2-tema .channel-card:not(.is-live) .channel-info{text-align:left;padding:12px 4px 0;background:none}
+html.nx2-tema .channel-card:not(.is-live) .channel-name{font-size:25px;font-weight:700;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.nx2-tema .channel-card:not(.is-live) .channel-meta{justify-content:flex-start;margin-top:2px}
+html.nx2-tema .channel-card:not(.is-live) .year-badge{background:none;border:0;padding:0;font-size:21px;font-weight:500;color:#a3acbf}
+html.nx2-tema .channels-grid{padding-top:16px;padding-left:12px;padding-right:12px;margin:0 -12px}
+html.nx2-tema .channel-card:not(.is-live){overflow:visible}
+html.nx2-tema .channels-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+html.nx2-tema .channels-grid.modo-lista{grid-template-columns:minmax(0,1fr)}
+html.nx2-tema .channel-card:not(.is-live) .card-media-wrap{aspect-ratio:2/3;width:100%;position:relative}
+html.nx2-tema .channel-card:not(.is-live) .vod-poster{display:block;width:100%;height:100%;object-fit:cover}
+
+/* ===== Player ao vivo: informacao do canal, zapping e menu de opcoes ===== */
+html.nx2-tema .zap-faixa{font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif;background:linear-gradient(180deg,rgba(7,9,15,.92) 0,rgba(7,9,15,.55) 22%,rgba(7,9,15,0) 38%,rgba(7,9,15,.35) 46%,rgba(7,9,15,.85) 62%,rgba(7,9,15,.95) 100%);align-items:flex-start;padding:0 80px 40px;gap:20px}
+html.nx2-tema .zap-atual{left:80px;top:54px;transform:none;width:1500px;background:none;border:0;border-radius:0;padding:0}
+html.nx2-tema .zap-atual-topo{justify-content:flex-start;gap:22px}
+html.nx2-tema .zap-atual-nome{font-size:64px;font-weight:800;letter-spacing:-1px;line-height:1.05}
+html.nx2-tema .zap-atual-chip{font-size:22px;font-weight:700;padding:6px 18px;border-radius:20px}
+html.nx2-tema .zap-atual-programa{font-size:38px;font-weight:600;color:#f4f6fb;margin-top:12px}
+html.nx2-tema .zap-atual-hora{font-size:26px;font-weight:600;color:#6cb8ff;margin-top:8px}
+html.nx2-tema .zap-atual-seguir{font-size:26px;color:#a3acbf;margin-top:6px}
+html.nx2-tema .zap-atual-resumo{font-size:27px;line-height:1.4;color:#dde2ec;margin-top:12px;max-width:1200px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+html.nx2-tema .zap-atual .prog-canal{height:6px;border-radius:3px;max-width:900px;background:rgba(255,255,255,.28);margin-top:18px}
+html.nx2-tema .zap-atual .prog-canal span,html.nx2-tema .zap-atual .prog-canal-fill{background:#fff}
+html.nx2-tema .zap-abas{width:1760px;gap:14px;padding:4px 2px}
+html.nx2-tema .zap-aba{padding:12px 30px;border-radius:34px;background:rgba(22,26,38,.82);border:0;color:#e2e8f0;font-size:26px;font-weight:600;font-family:inherit}
+html.nx2-tema .zap-aba.ativa{background:rgba(255,255,255,.34);color:#fff;border:0}
+html.nx2-tema .zap-faixa.foco-abas .zap-aba.ativa{background:#fff;color:#10131c;border:0;box-shadow:0 0 0 3px rgba(255,255,255,.3)}
+html.nx2-tema .zap-trilho{width:1760px;justify-content:flex-start;gap:20px}
+html.nx2-tema .zap-card{background:rgba(22,26,38,.94);border:0;border-radius:26px;padding:18px 22px 16px}
+html.nx2-tema .zap-lado{width:300px}
+html.nx2-tema .zap-centro{width:660px;background:#fff;border:0;padding:24px 30px 22px;box-shadow:0 0 0 4px rgba(255,255,255,.3),0 18px 50px rgba(0,0,0,.55)}
+html.nx2-tema .zap-faixa.foco-abas .zap-centro{background:rgba(22,26,38,.94);border:0;box-shadow:none}
+html.nx2-tema .zap-centro .zap-nome{font-size:38px;font-weight:800;color:#10131c}
+html.nx2-tema .zap-centro .zap-agora{font-size:28px;font-weight:700;color:#1f2535}
+html.nx2-tema .zap-centro .zap-seguir{font-size:24px;color:#5a6479}
+html.nx2-tema .zap-faixa.foco-abas .zap-centro .zap-nome{color:#fff}
+html.nx2-tema .zap-faixa.foco-abas .zap-centro .zap-agora{color:#e2e8f0}
+html.nx2-tema .zap-faixa.foco-abas .zap-centro .zap-seguir{color:#a3acbf}
+html.nx2-tema .zap-lado .zap-nome{font-size:24px;font-weight:700}
+html.nx2-tema .zap-lado .zap-agora{font-size:20px;color:#e2e8f0}
+html.nx2-tema .zap-lado .zap-seguir{font-size:18px;color:#a3acbf}
+html.nx2-tema .zap-logo-letra{border-radius:50%;background:rgba(255,255,255,.14)}
+html.nx2-tema .zap-centro .zap-logo-letra{background:#e8ebf2;color:#10131c}
+html.nx2-tema .zap-faixa.foco-abas .zap-centro .zap-logo-letra{background:rgba(255,255,255,.14);color:#fff}
+html.nx2-tema .zap-noar{border-radius:20px;padding:4px 14px;font-size:15px;background:#e5484d}
+/* informacao completa do canal (OSD) */
+html.nx2-tema .player-osd{font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif;padding:54px 80px 44px;background:linear-gradient(180deg,rgba(7,9,15,.92) 0,rgba(7,9,15,0) 30%,rgba(7,9,15,0) 70%,rgba(7,9,15,.92) 100%)}
+html.nx2-tema .osd-logo{max-width:110px;max-height:110px}
+html.nx2-tema .osd-channel-title{font-size:60px;font-weight:800;letter-spacing:-1px}
+/* menu de opcoes (OK longo) */
+html.nx2-tema .modal-content{width:900px;padding:36px 40px 34px;gap:22px;font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .modal-header{border:0;padding:0 0 4px}
+html.nx2-tema .modal-title{font-size:40px;letter-spacing:-.5px}
+html.nx2-tema .modal-badge{background:rgba(255,255,255,.14);color:#cdd3e0;border-radius:20px;padding:6px 18px;font-size:20px;font-weight:600}
+html.nx2-tema .modal-list{gap:12px}
+html.nx2-tema .modal-item{padding:20px 28px;font-size:30px;font-weight:600}
+
+html.nx2-tema .zap-centro .zap-logo-wrap{display:inline-flex;align-items:center;justify-content:center;min-width:120px;min-height:96px;padding:8px 18px;margin-bottom:12px;background:#1b2030;border-radius:18px}
+html.nx2-tema .zap-centro .zap-logo,html.nx2-tema .zap-centro .zap-logo-letra{margin:0;height:80px;max-width:200px}
+html.nx2-tema .zap-faixa.foco-abas .zap-centro .zap-logo-wrap{background:rgba(255,255,255,.1)}
+html.nx2-tema .zap-atual{text-shadow:0 2px 14px rgba(0,0,0,.7)}
+
+/* OSD ao vivo: painel escuro solido (legivel sobre video claro) com sinopse */
+html.nx2-tema .player-osd.osd-zap{left:40px;top:36px;width:1840px;max-height:none;padding:28px 44px 30px;border-radius:28px;background:rgba(10,13,20,.88);box-shadow:0 18px 50px rgba(0,0,0,.5)}
+html.nx2-tema .player-osd.osd-zap .osd-desc{display:-webkit-box !important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:27px;line-height:1.4;color:#dde2ec;margin-top:14px;max-width:1350px}
+html.nx2-tema .player-osd.osd-zap .osd-desc:empty{display:none !important}
+html.nx2-tema .player-osd.osd-zap .osd-program{color:#fff}
+html.nx2-tema .player-osd.osd-zap .osd-top{align-items:flex-start}
+html.nx2-tema .player-osd.osd-zap #osd-origem{display:block !important}
+
+html.nx2-tema .zap-atual-prox{display:flex;gap:16px;margin-top:18px;max-width:1700px}
+html.nx2-tema .zap-atual-prox:empty{display:none}
+html.nx2-tema .zap-prox-item{display:flex;align-items:center;gap:12px;max-width:540px;padding:10px 20px;border-radius:24px;background:rgba(22,26,38,.82);font-size:24px;color:#e2e8f0}
+html.nx2-tema .zap-prox-hora{color:#6cb8ff;font-weight:700}
+html.nx2-tema .zap-prox-titulo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+html.nx2-tema .zap-atual-resumo{-webkit-line-clamp:4}
+html.nx2-tema .zap-atual-resumo.sem-sinopse{color:#a3acbf;font-style:italic}
+html.nx2-tema .zap-atual{left:60px;top:40px;width:1700px;box-sizing:border-box;padding:26px 40px 28px;border-radius:28px;background:rgba(10,13,20,.86);box-shadow:0 18px 50px rgba(0,0,0,.45);text-shadow:none}
+html.nx2-tema .zap-atual-resumo.sem-sinopse{color:#b6bfd0}
+
+/* ===== Guia de programacao (nx2) ===== */
+html.nx2-tema .guide-hero{padding:6px 80px 14px;min-height:250px;gap:34px;align-items:flex-end}
+html.nx2-tema .guide-hero-poster{width:150px;height:225px;border-radius:22px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+html.nx2-tema .guide-hero-title{font-size:64px;font-weight:800;letter-spacing:-1px;line-height:1.05;margin:0 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.nx2-tema .guide-hero-meta{font-size:24px;font-weight:600;color:#6cb8ff;margin-bottom:12px}
+html.nx2-tema .guide-hero-overview{font-size:26px;line-height:1.4;color:#dde2ec;max-width:1250px;max-height:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+html.nx2-tema .guide-list{padding:6px 80px 40px}
+html.nx2-tema .guide-ruler{height:40px;margin-left:222px;margin-bottom:8px}
+html.nx2-tema .guide-ruler-tick{font-size:21px;font-weight:600;color:#9fb4d6}
+html.nx2-tema .guide-row{gap:12px;min-height:104px;margin-bottom:10px}
+html.nx2-tema .guide-logo{width:210px;background:rgba(22,26,38,.94);border:0;border-radius:22px;padding:10px}
+html.nx2-tema .guide-logo img{max-height:80px}
+html.nx2-tema .guide-logo-name{font-size:22px;font-weight:700}
+html.nx2-tema .guide-logo.focused{border:0;box-shadow:0 0 0 3px #fff;background:rgba(40,46,64,.98)}
+html.nx2-tema .guide-blocks{height:104px}
+html.nx2-tema .guide-now-line{width:3px;background:#ff5a5f;border-radius:2px;box-shadow:0 0 12px rgba(255,90,95,.6)}
+html.nx2-tema .guide-prog{top:0;bottom:0;background:rgba(22,26,38,.94);border:0;border-radius:22px;padding:14px 22px;gap:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+html.nx2-tema .guide-prog.now{background:rgba(40,46,64,.98)}
+html.nx2-tema .guide-prog.focused{background:#fff;border:0;box-shadow:0 0 0 4px rgba(255,255,255,.3),0 12px 34px rgba(0,0,0,.5);z-index:2}
+html.nx2-tema .guide-prog-title{font-size:26px;font-weight:700;color:#f4f6fb}
+html.nx2-tema .guide-prog-time{font-size:21px;font-weight:600;color:#6cb8ff}
+html.nx2-tema .guide-prog.focused .guide-prog-title{color:#10131c}
+html.nx2-tema .guide-prog.focused .guide-prog-time{color:#3b5b8f}
+html.nx2-tema .guide-empty{font-size:22px;color:#a3acbf}
+html.nx2-tema .guide-list{scroll-padding:110px 0}
+
+/* ===== Guia nx2: segunda passada (mesmo nivel da home) ===== */
+.guide-hero-tag,.guide-hero-prog,.guide-hero-hints{display:none}
+html.nx2-tema #guide-screen{background:radial-gradient(1200px 520px at 18% 0,rgba(60,100,190,.28),rgba(7,9,15,0) 70%),#07090f}
+html.nx2-tema #guide-screen .header{padding:26px 80px 6px}
+html.nx2-tema #guide-screen .section-badge{font-size:0}
+html.nx2-tema #guide-screen .section-badge:after{content:"Guia de programação";font-size:34px;font-weight:800;letter-spacing:-.3px}
+html.nx2-tema #guide-screen .guide-hero{display:flex;flex-direction:row;align-items:flex-start;min-height:330px;padding:14px 80px 10px;gap:40px;position:relative}
+html.nx2-tema #guide-screen .guide-hero-text{order:1;flex:1;min-width:0}
+html.nx2-tema #guide-screen .guide-hero-poster{order:2;width:200px;height:300px;margin-left:auto;border-radius:26px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+html.nx2-tema #guide-screen .guide-hero-tag{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#6cb8ff;margin-bottom:12px}
+html.nx2-tema #guide-screen .guide-hero-tag:before{content:"";width:28px;height:2px;background:#6cb8ff}
+html.nx2-tema #guide-screen .guide-hero-title{font-size:72px;margin-bottom:14px}
+html.nx2-tema #guide-screen .guide-hero-meta{color:#cdd3e0;font-size:25px;margin-bottom:14px}
+html.nx2-tema #guide-screen .guide-hero-prog{display:flex;align-items:center;max-width:900px;font-size:22px;font-weight:700;color:#cdd3e0;margin-bottom:16px}
+html.nx2-tema #guide-screen .guide-hero-prog .n2-hbar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 16px;overflow:hidden}
+html.nx2-tema #guide-screen .guide-hero-prog .n2-hbar i{display:block;height:100%;background:#fff;border-radius:3px}
+html.nx2-tema #guide-screen .guide-hero-prog em{font-style:normal;font-weight:600;color:#9fb4d6;margin-left:20px;white-space:nowrap}
+html.nx2-tema #guide-screen .guide-hero-overview{-webkit-line-clamp:2;font-size:26px;max-width:1150px}
+html.nx2-tema #guide-screen .guide-hero-hints{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+html.nx2-tema #guide-screen .guide-hero-hints span{display:inline-flex;align-items:center;gap:10px;padding:8px 20px;border-radius:30px;background:rgba(255,255,255,.12);font-size:21px;font-weight:600;color:#e2e8f0}
+html.nx2-tema #guide-screen .guide-hero-hints b{font-weight:800;color:#fff;background:rgba(255,255,255,.2);border-radius:14px;padding:1px 10px}
+html.nx2-tema #guide-screen .guide-list{border-top:1px solid rgba(255,255,255,.08);padding-top:14px}
+
+/* ===== Player de filmes e series (nx2) ===== */
+.vod-chips,.vod-sinopse{display:none}
+html.nx2-tema .vod-osd{font-family:Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+html.nx2-tema .vod-top{padding:46px 80px 120px;background:linear-gradient(180deg,rgba(7,9,15,.92) 0,rgba(7,9,15,.7) 55%,rgba(7,9,15,0) 100%)}
+html.nx2-tema .vod-title-box{gap:10px;max-width:1250px}
+html.nx2-tema .vod-title{font-size:62px;font-weight:800;letter-spacing:-1px;line-height:1.05}
+html.nx2-tema .vod-subtitle{font-size:28px;font-weight:600;color:#6cb8ff}
+html.nx2-tema .vod-chips{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+html.nx2-tema .vod-chips:empty{display:none}
+html.nx2-tema .vod-chips span{font-size:22px;font-weight:600;color:#e2e8f0;background:rgba(22,26,38,.82);border-radius:30px;padding:5px 18px}
+html.nx2-tema .vod-sinopse{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:26px;line-height:1.4;color:#dde2ec;margin:4px 0 0;max-width:1200px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+html.nx2-tema .vod-sinopse:empty{display:none}
+html.nx2-tema .vod-badge{font-size:22px;font-weight:600;border:0;border-radius:30px;padding:8px 22px;background:rgba(22,26,38,.86);color:#e2e8f0}
+html.nx2-tema .vod-badge.ends-at{background:rgba(22,26,38,.86);color:#6cb8ff}
+html.nx2-tema .vod-bottom{padding:70px 80px 46px;background:linear-gradient(0deg,rgba(7,9,15,.95) 0,rgba(7,9,15,.8) 60%,rgba(7,9,15,0) 100%)}
+html.nx2-tema .vod-current-time{font-size:32px;font-weight:700}
+html.nx2-tema .vod-time-right{font-size:26px;color:#a3acbf}
+html.nx2-tema .vod-seek-track{height:8px;background:rgba(255,255,255,.25);border-radius:4px}
+html.nx2-tema .vod-seekbar.is-focused .vod-seek-track{height:14px;border:0;box-shadow:0 0 0 3px rgba(255,255,255,.3)}
+html.nx2-tema .vod-seek-buffered{background:rgba(255,255,255,.35);border-radius:4px}
+html.nx2-tema .vod-seek-played{background:#fff;border-radius:4px}
+html.nx2-tema .vod-seek-cursor{background:#fff;border:0;box-shadow:0 0 0 6px rgba(255,255,255,.3)}
+html.nx2-tema .vod-cursor-tooltip{background:#fff;color:#10131c;border:0;border-radius:30px;font-size:22px;font-weight:700;padding:6px 18px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+html.nx2-tema .vod-tb{width:88px;height:88px;border:0;background:rgba(40,46,64,.92);color:#f4f6fb;transition:transform .15s ease-out}
+html.nx2-tema .vod-tb-skip span{font-size:17px}
+html.nx2-tema .vod-tb-play,html.nx2-tema .vod-tb-play.is-playing,html.nx2-tema .vod-tb-play.is-paused{width:108px;height:108px;background:#fff;color:#10131c;border:0}
+html.nx2-tema .vod-tb.is-focused,html.nx2-tema .vod-tb:hover{box-shadow:0 0 0 4px rgba(255,255,255,.9),0 10px 30px rgba(0,0,0,.5);transform:scale(1.08)}
+html.nx2-tema .vod-tb:not(.vod-tb-play).is-focused{background:#fff;color:#10131c}
+html.nx2-tema .vod-modal-box{background:rgba(10,13,20,.96);border:0;border-radius:30px;padding:44px 56px;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+html.nx2-tema .vod-modal-title{font-size:38px;font-weight:800;letter-spacing:-.5px}
+html.nx2-tema .vod-modal-desc{font-size:26px;color:#cdd3e0}
+html.nx2-tema .vod-btn,html.nx2-tema .vod-btn-sm{background:rgba(255,255,255,.14);color:#f4f6fb;border:0;border-radius:34px;font-family:inherit;font-weight:600}
+html.nx2-tema .vod-btn{font-size:26px;padding:14px 36px}
+html.nx2-tema .vod-btn-sm{font-size:22px;padding:12px 28px}
+html.nx2-tema .vod-btn.is-focused,html.nx2-tema .vod-btn-sm.is-focused{background:#fff;color:#10131c;outline:0;box-shadow:0 0 0 3px #fff}
+html.nx2-tema .vod-next-card{background:rgba(10,13,20,.94);border:0;border-radius:28px;width:520px;padding:28px 34px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+html.nx2-tema .vod-next-label{font-size:19px;letter-spacing:2px;color:#6cb8ff}
+html.nx2-tema .vod-next-title{font-size:28px;font-weight:700}
+html.nx2-tema .vod-next-progress-fill{background:#fff}
+html.nx2-tema .vod-settings-panel{background:rgba(10,13,20,.96);border:0;border-radius:30px;padding:30px 40px;width:760px;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+html.nx2-tema .vod-settings-header h3{font-size:32px;font-weight:800}
+html.nx2-tema .vod-settings-hint{font-size:20px;color:#a3acbf}
+html.nx2-tema .vod-setting-label{font-size:21px;color:#9fb4d6;font-weight:600}
+html.nx2-tema .vod-chip{font-family:inherit;font-size:22px;padding:9px 24px;border:0;border-radius:30px;background:rgba(255,255,255,.12);color:#e2e8f0}
+html.nx2-tema .vod-chip.is-active{background:rgba(255,255,255,.3);color:#fff;border:0}
+html.nx2-tema .vod-chip.is-focused{background:#fff;color:#10131c;outline:0;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+html.nx2-tema .next-ep-card{background:rgba(10,13,20,.94);border:0;border-radius:28px;font-family:Inter,system-ui,sans-serif}
+.vod-side{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;gap:14px}
+html.nx2-tema .vod-tb-gear{position:static;transform:none}
+html.nx2-tema .vod-tb-pill{width:auto;height:68px;border-radius:34px;padding:0 32px;flex-direction:row}
+html.nx2-tema .vod-tb-pill span{font-size:25px;font-weight:600;line-height:1;letter-spacing:0}
+html.nx2-tema .vod-tb-pill.is-focused{transform:scale(1.06)}
+html.nx2-tema .vod-tb-pill.hidden{display:none !important}
+/* so o botao em foco fica branco (play nao e mais branco fixo) */
+html.nx2-tema .vod-tb-play,html.nx2-tema .vod-tb-play.is-playing,html.nx2-tema .vod-tb-play.is-paused{background:rgba(40,46,64,.92);color:#f4f6fb;border:0}
+html.nx2-tema .vod-tb.is-focused,html.nx2-tema .vod-tb-play.is-focused,html.nx2-tema .vod-tb-play.is-playing.is-focused,html.nx2-tema .vod-tb-play.is-paused.is-focused{background:#fff;color:#10131c}
+html.nx2-tema .vod-tb:hover:not(.is-focused){box-shadow:none;transform:none}
+
+/* ===== Auditoria: titulos sem caixa alta e carregamento do player ===== */
+html.nx2-tema .jogos-hoje-card h1,html.nx2-tema .tabela-card h1{text-transform:none;letter-spacing:-1px;font-size:54px;font-weight:800}
+html.nx2-tema .player-loading{gap:22px;padding:34px 48px 30px;border-radius:28px;background:rgba(10,13,20,.88);font-family:Inter,system-ui,sans-serif}
+html.nx2-tema .player-loading .spinner{width:56px;height:56px;border:5px solid rgba(255,255,255,.16);border-top-color:#fff}
+html.nx2-tema .player-loading .loading-text{font-size:26px;font-weight:600;color:#f4f6fb;letter-spacing:-.2px}

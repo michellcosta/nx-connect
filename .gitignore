@@ -22,3 +22,6 @@ Thumbs.db
 
 # Referências/rascunho (cópia dos arquivos do nx-conexao + backup com credenciais antigas)
 melhorias/
+
+# Preview do Beta no navegador
+.preview-beta/

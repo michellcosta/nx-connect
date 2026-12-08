@@ -18,6 +18,8 @@
   function avisar() {
     if (acabou) return;
     acabou = true;
+    window._nxAberturaFim = Date.now();
+    if (window.SaimoDiagnostico && window._saimoT0) SaimoDiagnostico.logEvento("perf", "abertura terminou: +" + (Date.now() - window._saimoT0) + "ms desde versao.js");
     var lista = fila;
     fila = [];
     for (var i = 0; i < lista.length; i++) {
@@ -120,6 +122,12 @@
     }));
   } catch (e) {}
 
+  function marca(txt) {
+    if (window.SaimoDiagnostico && window._saimoT0) SaimoDiagnostico.logEvento("perf", "abertura video " + txt + ": +" + (Date.now() - window._saimoT0) + "ms");
+  }
+  var _jaPlaying = false;
+  video.addEventListener("playing", function () { if (!_jaPlaying) { _jaPlaying = true; marca("tocando"); } });
+  video.addEventListener("ended", function () { marca("acabou"); });
   video.addEventListener("ended", function () { sair(true); });
   video.addEventListener("error", function () { if (!encerrando) sair(false); });
   video.addEventListener("loadeddata", tocar);

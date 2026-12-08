@@ -28,6 +28,8 @@ var SaimoAjustes = {
     xtreamPass: "",
     pacoteEmbutido: false,
     pularAbertura: false,
+    visual: window.SAIMO_BETA ? "novo" : "classico",
+    desempenho: "auto",
     vistaAoVivo: "grade"
   },
   _rawCache: null,

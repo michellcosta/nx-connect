@@ -1206,6 +1206,9 @@ var SaimoEpg = {
          O guia do Saimo volta por cima. */
       if (self._central) self.aplicarCentral(self._central);
       self.loaded = true;
+      setTimeout(function () {
+        self.indiceNuvem();
+      }, 8000);
     });
     return this.loading;
   },
@@ -1317,8 +1320,66 @@ var SaimoEpg = {
     if (end === -1) return "";
     return this.decode(tag.slice(start, end)).trim();
   },
+  sinopseLocal: function sinopseLocal(titulo) {
+    var t = String(titulo || "").trim();
+    if (!t || !window.SaimoFicha || !SaimoFicha.localDe) return "";
+    var f = SaimoFicha.localDe(t, false) || SaimoFicha.localDe(t, true);
+    return f && f.sinopse && String(f.sinopse).length > 24 ? String(f.sinopse) : "";
+  },
+  limparSinopse: function limparSinopse(d) {
+    var t = String(d || "").trim();
+    var i = t.indexOf("\n");
+    if (i === -1) return t;
+    var a = t.slice(0, i).trim();
+    var se = /^S(\d+)\s*E(\d+)/i.exec(a);
+    if (se) a = "T" + se[1] + " E" + se[2];
+    var r = t.slice(i + 1).replace(/\s+/g, " ").trim();
+    if (!r) return a;
+    return a.length <= 14 && !/\d/.test(a) ? r : a + " · " + r;
+  },
+  indiceNuvem: function indiceNuvem() {
+    var self = this;
+    if (this._idxNuvem) return this._idxNuvem;
+    this._idxNuvem = this.lerArquivoJson(this.NUVEM, 15000).then(function (data) {
+      var idx = Object.create(null);
+      var ch = data && data.channels || {};
+      Object.keys(ch).forEach(function (nome) {
+        (ch[nome] || []).forEach(function (q) {
+          if (!q || !q.desc || !q.title) return;
+          var k = Math.round(q.start / 60000) + "|" + self.fold(q.title);
+          var d = self.limparSinopse(q.desc);
+          if (d.length > 24 && (!idx[k] || d.length > idx[k].length)) idx[k] = d;
+        });
+      });
+      return idx;
+    }).catch(function () {
+      return {};
+    });
+    return this._idxNuvem;
+  },
+  sinopseNuvem: function sinopseNuvem(p) {
+    var self = this;
+    return this.indiceNuvem().then(function (idx) {
+      var m = Math.round(p.start / 60000);
+      for (var d = 0; d <= 10; d++) {
+        var a = idx[(m + d) + "|" + self.fold(p.title)] || idx[(m - d) + "|" + self.fold(p.title)];
+        if (a) return a;
+      }
+      return "";
+    });
+  },
   completar: function completar(p) {
     var _this10 = this;
+    if (p && (!p.desc || String(p.desc).length <= 24) && p.title && p.start) {
+      if (p._sin) return p._sin;
+      p._sin = this.sinopseNuvem(p).then(function (d) {
+        if (d) p.desc = d;else if (!p.desc) p.desc = _this10.sinopseLocal(p.title);
+        return p;
+      }).catch(function () {
+        return p;
+      });
+      return p._sin;
+    }
     if (!p || !this.cortado(p.desc) || !p.pagina) return Promise.resolve(p);
     if (p._cheia) return p._cheia;
     var path = String(p.pagina);

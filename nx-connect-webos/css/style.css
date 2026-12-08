@@ -6447,3 +6447,12 @@ body {
   padding: 0 12px;
   font-size: 20px;
 }
+
+#search-query{display:none}
+#search-native{width:100%;box-sizing:border-box;background:transparent;border-top:0;border-left:0;border-right:0;color:#fff;font-family:inherit;outline:none;text-transform:uppercase}
+#search-native::placeholder{color:#6b7488;text-transform:none;font-weight:500}
+.tv-search-top.kb-oculto .tv-keyboard{display:none}
+.kb-toggle{align-self:flex-start;margin:0 0 10px;font-size:18px}
+
+/* lista completa: sinopse e numero so no visual novo */
+.series-episodes .ep-sinopse,.series-episodes .ep-num{display:none}

@@ -91,6 +91,25 @@ document.addEventListener("DOMContentLoaded", function () {
     var modalTitle = document.getElementById("modal-title");
     var modalList = document.getElementById("modal-list");
     var searchQueryEl = document.getElementById("search-query");
+    var searchNativeEl = document.getElementById("search-native");
+    var searchKbToggleEl = document.getElementById("search-kb-toggle");
+    var searchTopEl = document.querySelector("#search-modal .tv-search-top");
+    var kbOculto = false;
+    try { kbOculto = localStorage.getItem("nx_busca_kb_oculto") === "1"; } catch (e) {}
+    function aplicarKbOculto() {
+      if (searchTopEl) searchTopEl.classList.toggle("kb-oculto", kbOculto);
+      if (searchKbToggleEl) searchKbToggleEl.textContent = (kbOculto ? "● Mostrar teclado" : "● Ocultar teclado") + "  (botão amarelo)";
+    }
+    function alternarKbBusca() {
+      kbOculto = !kbOculto;
+      try { localStorage.setItem("nx_busca_kb_oculto", kbOculto ? "1" : "0"); } catch (e) {}
+      aplicarKbOculto();
+      if (searchZone === "kb") {
+        searchZone = "toggle";
+        updateSearchFocus();
+      }
+    }
+    aplicarKbOculto();
     var searchKeyboard = document.getElementById("search-keyboard");
     var searchResultsCount = document.getElementById("search-results-count");
     var searchResultsGrid = document.getElementById("search-results-grid");
@@ -919,6 +938,17 @@ document.addEventListener("DOMContentLoaded", function () {
     function posicaoGenero(g) {
       var i = GENERO_ORDEM.indexOf(g);
       return i < 0 ? 99 : i;
+    }
+    /* Colecoes (kids, novelas...) misturam filmes e series: so trata como serie o que e serie de verdade. */
+    function itemEhSerie(it, padrao) {
+      if (!padrao) return false;
+      if (!it) return padrao;
+      if (it.type === "movie") return false;
+      if (it.type === "series" || it.type === "anime" || (it.episodes && it.episodes.length)) return true;
+      try {
+        if (lookupVod(it.title, "movie") && !lookupVod(it.title, "series")) return false;
+      } catch (e) {}
+      return true;
     }
     function cardDoAcervo(it, isSeries) {
       var found = lookupVod(it.title, isSeries ? "series" : "movie");
@@ -2097,6 +2127,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var telaAcervo = "home";
     var guiaVolta = "home";
     var gradeAz = false;
+    var gradeFicha = false;
     var gradeGenero = "";
     var gradeItens = [];
     var gradeVolta = "ondemand";
@@ -2155,6 +2186,8 @@ document.addEventListener("DOMContentLoaded", function () {
     var homeHookGame = null;
     var homeJogosHoje = [];
     var jogosAgendaHoje = [];
+    var jogosNxHoje = null;
+    var jogosNxDias = {};
     var jogosHojeIndex = 0;
     var jogosHojeDia = 0;
     var jogosHojeZona = "lista";
@@ -2364,6 +2397,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (parearEl) parearEl.classList.add("active");
       } else if (name === "pin") pinScreen.classList.add("active");else if (name === "eventos") eventsScreen.classList.remove("hidden");else if (name === "radios") radiosScreen.classList.remove("hidden");else if (name === "radiobusca" && radiosBusca) radiosBusca.classList.add("active");else if (name === "guia") guideScreen.classList.remove("hidden");
       encaixarRadioMini();
+      if (window.NX2) NX2.aoMostrar(name);
     }
     function escudoPartida(nome, url) {
       if (url) {
@@ -2719,9 +2753,39 @@ document.addEventListener("DOMContentLoaded", function () {
       if (alta.length) out["Em alta"] = alta;
       return out;
     }
+    /* Gêneros em fatias: cada gênero é um passo curto (orçamento de 40 ms) e o
+       próximo só roda quando o controle está livre. Antes era um bloco único de
+       1 a 2 s que congelava o foco na TV. */
+    var _catsGen = 0;
+    var _catsEmAndamento = 0;
+    var _catsPosIndice = false;
+    function encherGenerosFatiado(isSeries, gen, aoFim) {
+      if (!(window.SaimoFicha && SaimoFicha.listarPorGenero)) {
+        aoFim(encherGeneros(isSeries));
+        return;
+      }
+      var ordem = isSeries ? GENERO_SERIES : GENERO_FILMES;
+      var buckets = {};
+      var i = 0;
+      (function passo() {
+        if (gen !== _catsGen) return;
+        var t0 = Date.now();
+        while (i < ordem.length && Date.now() - t0 < 40) {
+          var nome = ordem[i++];
+          if (isSeries && nome === "Animação") continue;
+          var recs = SaimoFicha.listarPorGenero(isSeries, nome, 0, true);
+          if (isSeries) recs = recsSerieSemAnime(recs);
+          if (recs.length >= FILEIRA_CAPAS) buckets[nome] = cardsDaFicha(recs, isSeries, 0);
+        }
+        if (i < ordem.length) setTimeout(passo, Date.now() < controleOcupadoAte ? 120 : 8);else aoFim(buckets);
+      })();
+    }
+    var _catsUltimo = { dest: null, idx: false, ver: -1, t: 0 };
     function buildVodCategories(dest) {
-
-  var _t0p = Date.now();      var nextF = {};
+      var _t0p = Date.now();
+      var gen = ++_catsGen;
+      _catsEmAndamento++;
+      var nextF = {};
       var nextS = {};
       dest = dest || {};
       Object.keys(dest.filmesRows || {}).forEach(function (n) {
@@ -2734,24 +2798,32 @@ document.addEventListener("DOMContentLoaded", function () {
         var items = itensSerieSemAnime(mapDestRow(dest.seriesRows[n]));
         if (items.length) nextS[n] = items;
       });
-      var _t0genF = Date.now();
-      var genF = encherGeneros(false);
-      if (window.SaimoDiagnostico && Date.now() - _t0genF > 50) SaimoDiagnostico.logEvento("perf", "encherGeneros filmes: " + (Date.now() - _t0genF) + "ms");
-      var genS = encherGeneros(true);
-      if (window.SaimoDiagnostico && Date.now() - _t0genF > 50) SaimoDiagnostico.logEvento("perf", "encherGeneros series: " + (Date.now() - _t0genF) + "ms acumulado");
-      Object.keys(genF).forEach(function (n) {
-        if (genF[n].length >= 4 && !nextF[n]) nextF[n] = genF[n].slice(0, 48);
+      var tSync = Date.now() - _t0p;
+      _catsUltimo = { dest: dest, idx: !!(window.SaimoFicha && SaimoFicha.loaded), ver: window.SAIMO_FONTES_VER || 0, t: Date.now() };
+      encherGenerosFatiado(false, gen, function (genF) {
+        encherGenerosFatiado(true, gen, function (genS) {
+          if (gen !== _catsGen) return;
+          _catsEmAndamento = 0;
+          Object.keys(genF).forEach(function (n) {
+            if (genF[n].length >= 4 && !nextF[n]) nextF[n] = genF[n].slice(0, 48);
+          });
+          Object.keys(genS).forEach(function (n) {
+            if (genS[n].length >= 4 && !nextS[n]) nextS[n] = genS[n].slice(0, 48);
+          });
+          if (!Object.keys(nextF).length) Object.assign(nextF, fallbackDestaqueRows(false));
+          if (!Object.keys(nextS).length) Object.assign(nextS, fallbackDestaqueRows(true));
+          filmesCats = nextF;
+          seriesCats = nextS;
+          if (window.SaimoDiagnostico) SaimoDiagnostico.logEvento("perf", "buildVodCategories: " + (Date.now() - _t0p) + "ms no total (fatiado), parte sincrona " + tSync + "ms");
+          var k = browseKind;
+          if (currentScreen === "browse" && (k === "filmes" || k === "series")) {
+            quandoOcioso(function () {
+              if (currentScreen === "browse" && browseKind === k && modoPrateleira()) preencherPrateleira(k, true);
+            });
+          }
+        });
       });
-      Object.keys(genS).forEach(function (n) {
-        if (genS[n].length >= 4 && !nextS[n]) nextS[n] = genS[n].slice(0, 48);
-      });
-      if (!Object.keys(nextF).length) Object.assign(nextF, fallbackDestaqueRows(false));
-      if (!Object.keys(nextS).length) Object.assign(nextS, fallbackDestaqueRows(true));
-      filmesCats = nextF;
-      seriesCats = nextS;
-    
-  if (window.SaimoDiagnostico && Date.now() - _t0p > 50) SaimoDiagnostico.logEvento("perf", "buildVodCategories: " + (Date.now() - _t0p) + "ms");
- }
+    }
     var ultimoDestVod = {
       filmesRows: {},
       seriesRows: {}
@@ -2785,13 +2857,21 @@ document.addEventListener("DOMContentLoaded", function () {
               _t5 = _context6.v;
             case 3:
               ultimoDestVod = dest || ultimoDestVod;
-              buildVodCategories(ultimoDestVod);
-              if (window.SaimoFicha && SaimoFicha.ensureIndex && !SaimoFicha.loaded) {
+              /* Chamadas repetidas na abertura (hydrate + ocioso) montavam tudo 4 vezes.
+                 Pula quando nada mudou nos últimos 4 s; o rebuild pós-índice roda 1 vez. */
+              var _idxOk = !!(window.SaimoFicha && SaimoFicha.loaded);
+              var _jaFeito = _catsUltimo.dest === ultimoDestVod && _catsUltimo.idx === _idxOk && _catsUltimo.ver === (window.SAIMO_FONTES_VER || 0) && Date.now() - _catsUltimo.t < 4000;
+              if (!_jaFeito) buildVodCategories(ultimoDestVod);
+              if (window.SaimoFicha && SaimoFicha.ensureIndex && !SaimoFicha.loaded && !_catsPosIndice) {
+                _catsPosIndice = true;
                 SaimoFicha.ensureIndex().then(function () {
+                  _catsPosIndice = false;
                   quandoOcioso(function () {
                     buildVodCategories(ultimoDestVod);
                   });
-                }).catch(function () {});
+                }).catch(function () {
+                  _catsPosIndice = false;
+                });
               }
               return _context6.a(2);
           }
@@ -3198,6 +3278,10 @@ document.addEventListener("DOMContentLoaded", function () {
     function rotacionarHero() {
       var r = homeHeroRot;
       if (r.ocupado || document.hidden || currentScreen !== "home" || homeZone === "hero") return;
+      if (window.NX2 && NX2.ativo()) return;
+      /* Não gira durante o trabalho pesado da abertura (categorias/índice): a troca
+         caía junto das travas e parecia um salto. Libera após 45 s de qualquer jeito. */
+      if ((_catsEmAndamento > 0 || Date.now() < controleOcupadoAte || window.SaimoFicha && !SaimoFicha.loaded) && Date.now() - (window._saimoBootT0 || 0) < 45000) return;
       if (!heroVisivel() || homeHeroContinue || !r.lista.length) return;
       var idxProx = (r.i + 1) % r.lista.length;
       var prox = r.lista[idxProx];
@@ -3236,6 +3320,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     function trocarHero(item) {
       homeHeroItem = item;
+      if (window.SaimoDiagnostico && window._saimoBootT0) SaimoDiagnostico.logEvento("perf", "hero trocado (rotacao): " + (item.title || "?") + " +" + (Date.now() - window._saimoBootT0) + "ms");
       homeHeroContinue = false;
       if (homeHeroBg && homeHeroBg.parentNode && homeHeroBg.dataset.url) {
         var sai = homeHeroBg.cloneNode(false);
@@ -3291,6 +3376,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         return;
       }
+      if (window.SaimoDiagnostico && window._saimoBootT0) SaimoDiagnostico.logEvento("perf", "hero pintado: " + (item.title || "?") + (isContinue ? " (continuar)" : "") + " +" + (Date.now() - window._saimoBootT0) + "ms");
       homeHeroTravado = true;
       if (homeHero) homeHero.classList.add("hidden");
       if (homeSpotTitle) homeSpotTitle.textContent = nomeTela(item);
@@ -3934,7 +4020,7 @@ document.addEventListener("DOMContentLoaded", function () {
               if (homeRow >= homeData.length) homeRow = 0;
               homeReady = true;
               if (window.SaimoVersao) SaimoVersao.verificar();
-              if (window.SaimoDiagnostico && window._saimoBootT0) SaimoDiagnostico.logEvento("perf", "home pronta: " + (Date.now() - window._saimoBootT0) + "ms desde boot");
+              if (window.SaimoDiagnostico && window._saimoBootT0) SaimoDiagnostico.logEvento("perf", "home pronta: " + (Date.now() - window._saimoBootT0) + "ms desde boot" + (window._nxAberturaFim ? " (" + (Date.now() - window._nxAberturaFim) + "ms depois do fim da abertura)" : ""));
               if (currentScreen === "home") updateHomeFocus();
               if (window.SaimoFicha) {
                 quandoOcioso(function () {
@@ -3995,6 +4081,766 @@ document.addEventListener("DOMContentLoaded", function () {
     function homeItem() {
       var row = homeData[homeRow];
       return row && row.items[homeCol] ? row.items[homeCol] : null;
+    }
+    /* Ponte para o tema nx2 (js/nx2.js). Só lê/aciona o que a home clássica já tem. */
+    window.NX2Bridge = {
+      visual: function () {
+        try {
+          return !!window.SAIMO_BETA && window.SaimoAjustes && SaimoAjustes.get("visual") !== "classico";
+        } catch (e) {
+          return false;
+        }
+      },
+      tela: function () {
+        return currentScreen;
+      },
+      ativo: function () {
+        return currentScreen === "home" && homeReady || currentScreen === "search" && searchReturn === "home" && homeReady;
+      },
+      /* ---- Busca (visual novo): resultados e sugestoes em fileiras ---- */
+      buscaZona: function () {
+        return currentScreen === "search" ? searchZone : "";
+      },
+      buscaVoltar: function () {
+        searchZone = kbOculto ? "campo" : "kb";
+        updateSearchFocus();
+      },
+      buscaInfo: function () {
+        return {
+          q: searchQuery || "",
+          texto: searchResultsCount ? searchResultsCount.textContent : ""
+        };
+      },
+      busca: function () {
+        var rows = [];
+        if (searchGroups.length) {
+          searchGroups.forEach(function (g, i) {
+            rows.push({
+              title: g.title,
+              items: g.items.slice(0, 60),
+              live: g.title === "Canais" || !!(g.items[0] && g.items[0].type === "channel"),
+              k: { r: "res", i: i }
+            });
+          });
+          return rows;
+        }
+        if ((searchQuery || "").length >= 2) return rows;
+        try {
+          var al = window.NX2Bridge.aovivo()[0];
+          if (al) rows.push({ title: "Canais ao vivo agora", items: al.items.slice(0, 30), live: true, k: { r: "live" } });
+        } catch (e) {}
+        var n = 0;
+        (homeData || []).forEach(function (r, i) {
+          if (n >= 2 || !r || !r.items || !r.items.length) return;
+          n++;
+          rows.push({ title: r.title, items: r.items.slice(0, 40), wide: r.wide, live: r.live, k: { r: "home", i: i } });
+        });
+        return rows;
+      },
+      buscaAbrir: function (k, idx, item) {
+        if (!k || !item) return;
+        if (k.r === "res") {
+          searchGroup = k.i;
+          searchCol = idx;
+          searchZone = "results";
+          activateSearchResult();
+          return;
+        }
+        closeSearch();
+        if (k.r === "live") window.NX2Bridge.tocarCanal(item);else window.NX2Bridge.abrir(k.i, idx);
+      },
+      linhas: function () {
+        return homeData;
+      },
+      heroItem: function () {
+        return homeHeroItem;
+      },
+      heroContinua: function () {
+        return !!homeHeroContinue;
+      },
+      destaques: function () {
+        return homeHeroRot.lista.slice();
+      },
+      nome: nomeTela,
+      capa: function (u) {
+        return window.SaimoCapas && SaimoCapas.urlLeve ? SaimoCapas.urlLeve(u) : u;
+      },
+      /* Fundo do destaque: só backdrop de verdade (nunca pôster nem logo, que ficam gigantes). */
+      fundo: function (item) {
+        if (!item || item.type === "channel") return "";
+        var f = fichaPronta(item);
+        return f && f.fundo || item.fundo || "";
+      },
+      ficha: function (item) {
+        return fichaPronta(item);
+      },
+      fichaAsync: function (item) {
+        if (!window.SaimoFicha || !item || !item.title) return Promise.resolve(null);
+        return SaimoFicha.de(item.title, item.type === "series");
+      },
+      focar: function (ri, ci) {
+        homeRow = ri;
+        homeCol = ci;
+        homeOnLink = false;
+        homeZone = "rows";
+      },
+      abrir: function (ri, ci) {
+        this.focar(ri, ci);
+        activateHomeItem();
+      },
+      abrirHero: function (item) {
+        homeHeroItem = item;
+        activateHero(false);
+      },
+      lista: function (item) {
+        toggleFavorite(item);
+      },
+      /* % assistido (0-100) de um filme/série do "Continue assistindo". */
+      progresso: function (item) {
+        if (!item || item.type === "channel") return 0;
+        var map = getProgressMap();
+        var t = item.title || item.name || "";
+        var melhor = null;
+        Object.keys(map).forEach(function (k) {
+          var ok = item.type === "series" ? k.indexOf("s:" + t + "|") === 0 || k === "s:" + t : k === "f:" + t;
+          if (!ok) return;
+          var p = map[k];
+          if (progressoResumivel(p) && (!melhor || (p.timestamp || 0) > (melhor.timestamp || 0))) melhor = p;
+        });
+        return melhor && melhor.duration > 0 ? Math.min(100, Math.round(melhor.currentTime / melhor.duration * 100)) : 0;
+      },
+      /* Dados de "continuar": posição, duração, restante, temporada/episódio (filme/série). */
+      continuar: function (item) {
+        if (!item || item.type === "channel") return null;
+        var map = getProgressMap();
+        var t = item.title || item.name || "";
+        var melhor = null;
+        Object.keys(map).forEach(function (k) {
+          var ok = item.type === "series" ? k.indexOf("s:" + t + "|") === 0 || k === "s:" + t : k === "f:" + t;
+          if (!ok) return;
+          var p = map[k];
+          if (progressoResumivel(p) && (!melhor || (p.timestamp || 0) > (melhor.timestamp || 0))) melhor = p;
+        });
+        if (!melhor || !(melhor.duration > 0)) return null;
+        return {
+          pos: Math.floor(melhor.currentTime || 0),
+          dur: Math.floor(melhor.duration),
+          resta: Math.max(0, Math.floor(melhor.duration - melhor.currentTime)),
+          pct: Math.min(100, Math.round(melhor.currentTime / melhor.duration * 100)),
+          temp: melhor.season || 0,
+          ep: melhor.episode || 0
+        };
+      },
+      /* Programa no ar de um canal: Promise de {titulo, start, stop} (ou null). */
+      programa: function (item) {
+        if (!window.SaimoEpg || !item) return Promise.resolve(null);
+        return SaimoEpg.programas(item).then(function (list) {
+          var nn = SaimoEpg.nowNext(list);
+          var c = nn && nn.current;
+          var px = nn && nn.next;
+          var agora = Date.now();
+          var seg = (list || []).filter(function (p) {
+            return p.start > agora;
+          }).slice(0, 4).map(function (p) {
+            return { titulo: p.title || "", start: p.start };
+          });
+          var montar = function () {
+            return c || px ? { titulo: c ? c.title || "" : "", desc: c ? c.desc || "" : "", start: c ? c.start : 0, stop: c ? c.stop : 0, prox: px ? { titulo: px.title || "", start: px.start } : null, seguintes: seg } : null;
+          };
+          if (!c || !SaimoEpg.completar) return montar();
+          return Promise.race([SaimoEpg.completar(c), new Promise(function (r) {
+            setTimeout(r, 1200);
+          })]).then(montar, montar);
+        });
+      },
+      /* Qualidade, origem e categoria do canal (para o destaque). */
+      canalInfo: function (item) {
+        var nome = String(item && (item.name || item.title) || "");
+        var q = /\b(4K|UHD)\b/i.test(nome) ? "4K" : /\bFHD\b/i.test(nome) ? "FHD" : /\bHD\b/i.test(nome) ? "HD" : /\bSD\b/i.test(nome) ? "SD" : "";
+        var origem = "";
+        try {
+          origem = window.SaimoCanaisAoVivo ? String(SaimoCanaisAoVivo.textoOrigens(item) || "") : rotuloOrigem(item);
+        } catch (e) {}
+        return { qual: q, origem: origem, cat: String(item && item.category || "") };
+      },
+      temLembrete: function (item, start) {
+        return !!mapaLembretes()[chaveLembrete(item.name || item.title, start)];
+      },
+      lembrar: function (item, prox) {
+        if (!item || !prox || !prox.start) return false;
+        var nomeCanal = item.name || item.title || "";
+        var ativo = alternarLembrete(nomeCanal, { title: prox.titulo, start: prox.start });
+        mostrarAvisoLembrete("LEMBRETE", prox.titulo || "", ativo ? "Aviso 30 s antes em " + nomeCanal : "Lembrete removido", "", 2500);
+        return ativo;
+      },
+      /* TV ao vivo no visual novo: uma fileira por aba (Favoritos, Recentes, TV aberta...). */
+      aovivo: function () {
+        var rows = [];
+        try {
+          abasAovivo().forEach(function (nome) {
+            if (ehAbaMais(nome)) return;
+            var lista = listaFiltradaAovivo(nome) || [];
+            if (!lista.length) return;
+            rows.push({ title: nome, items: lista.slice(0, 60), live: true });
+          });
+          var mais = {};
+          liveChannels().forEach(function (c) {
+            var k = c.category || "Outros";
+            if (k === "Todos") return;
+            if (window.SaimoCanaisAoVivo && SaimoCanaisAoVivo.catNoBaldePrincipal(k)) return;
+            (mais[k] = mais[k] || []).push(c);
+          });
+          Object.keys(mais).sort(function (a, b) {
+            return limparNomeCat(a).localeCompare(limparNomeCat(b), "pt-BR");
+          }).forEach(function (k) {
+            rows.push({ title: limparNomeCat(k), items: mais[k].slice(0, 60), live: true });
+          });
+        } catch (e) {}
+        return rows;
+      },
+      entrarAovivo: function () {
+        try {
+          if (window.SaimoEpg) SaimoEpg.ensure(liveChannels().map(function (c) {
+            return c.name;
+          }));
+        } catch (e) {}
+      },
+      tocarCanal: function (item) {
+        if (!item) return;
+        telaAcervo = "home";
+        returnScreen = "home";
+        launchPlayer({
+          name: item.name,
+          category: item.category,
+          logo: item.logo,
+          isLive: true,
+          sources: item.sources
+        }, item, null);
+      },
+      guia: function () {
+        openGuide();
+      },
+      /* ---- Jogos (visual novo) ---- */
+      entrarJogos: function () {
+        var atu = function atu() {
+          if (window.NX2) NX2.atualizar();
+        };
+        try {
+          if (window.SaimoExtra && SaimoExtra.jogos) {
+            SaimoExtra.jogos(liveChannels()).then(function (jogos) {
+              var hoje = SaimoExtra.jogosDeHoje ? SaimoExtra.jogosDeHoje(jogos) : [];
+              jogosNxHoje = hoje;
+              atu();
+              if (window.SaimoJogosEspn && SaimoJogosEspn.enriquecerLista) {
+                SaimoJogosEspn.enriquecerLista(hoje).then(function () {
+                  jogosNxHoje = hoje;
+                  atu();
+                }).catch(function () {});
+              }
+            }).catch(function () {});
+          }
+          if (window.SaimoJogosEspn && SaimoJogosEspn.jogosDoDia) {
+            [1, 2, 3, 4, 5].forEach(function (off) {
+              SaimoJogosEspn.jogosDoDia(off).then(function (grupos) {
+                var lista = [];
+                (grupos || []).forEach(function (g) {
+                  (g.jogos || []).forEach(function (j) {
+                    lista.push(j);
+                  });
+                });
+                lista.sort(function (a, b) {
+                  return (a.inicio || 0) - (b.inicio || 0);
+                });
+                jogosNxDias[off] = lista;
+                atu();
+              }).catch(function () {});
+            });
+          }
+        } catch (e) {}
+      },
+      jogos: function () {
+        var rows = [];
+        var vivoDe = function vivoDe(j) {
+          return !!(window.SaimoExtra && SaimoExtra.aoVivo(j));
+        };
+        var hoje = (jogosNxHoje || jogosAgendaHoje || []).slice();
+        var vivos = hoje.filter(vivoDe);
+        var resto = hoje.filter(function (j) {
+          return !vivoDe(j);
+        }).sort(function (a, b) {
+          return (a.inicio || 0) - (b.inicio || 0);
+        });
+        if (vivos.length) rows.push({ title: "Ao vivo agora", items: vivos, jogo: true });
+        if (resto.length) rows.push({ title: "Hoje", items: resto, jogo: true });
+        for (var off = 1; off <= 5; off++) {
+          var l = jogosNxDias[off];
+          if (l && l.length) rows.push({ title: rotuloDia(off), items: l, jogo: true });
+        }
+        return rows;
+      },
+      jogoInfo: function (j) {
+        var vivo = !!(window.SaimoExtra && SaimoExtra.aoVivo(j));
+        var futuro = !vivo && j.inicio > Date.now();
+        var pc = null;
+        var pf = null;
+        if (typeof j.placarCasa === "number" && typeof j.placarFora === "number") {
+          pc = j.placarCasa;
+          pf = j.placarFora;
+        } else if (j.placar && String(j.placar).indexOf("×") !== -1) {
+          var pt = String(j.placar).split("×");
+          pc = parseInt(pt[0], 10);
+          pf = parseInt(pt[1], 10);
+          if (isNaN(pc) || isNaN(pf)) {
+            pc = null;
+            pf = null;
+          }
+        }
+        return {
+          vivo: vivo,
+          futuro: futuro,
+          fim: !vivo && !futuro && j.estado === "post",
+          quando: window.SaimoExtra ? SaimoExtra.quando(j.inicio) : "",
+          tempo: vivo && j.tempo ? fmtTempoJogo(j.tempo) : (j.estado === "post" && j.tempo ? j.tempo : ""),
+          pc: pc,
+          pf: pf,
+          liga: j.liga || "",
+          canal: nomeCanalJogo(j),
+          temCanal: !!j.canal,
+          hora: j.inicio ? ("0" + new Date(j.inicio).getHours()).slice(-2) + ":" + ("0" + new Date(j.inicio).getMinutes()).slice(-2) : ""
+        };
+      },
+      escudo: function (nome, url) {
+        return escudoPartida(nome, url);
+      },
+      abrirJogo: function (j) {
+        if (!j) return;
+        if (j.canal) abrirJogo(j);else abrirFichaJogo(j);
+      },
+      fichaJogo: function (j) {
+        if (j) abrirFichaJogo(j);
+      },
+      tabelasJogos: function () {
+        openTabela("home");
+      },
+      /* ---- On Demand (visual novo): fileiras do acervo + categorias ---- */
+      entrarOnDemand: function () {
+        var atu = function atu() {
+          odNxRows = {};
+          if (window.NX2) NX2.atualizar();
+        };
+        odNxRows = {};
+        var seguro = function seguro(fn) {
+          try {
+            var p = fn();
+            if (p && p.then) p.then(function () {
+              quandoOcioso(atu);
+            }).catch(function () {});
+          } catch (e) {}
+        };
+        seguro(function () {
+          return carregarAcervo();
+        });
+        seguro(function () {
+          return ensureVodCategories();
+        });
+        seguro(function () {
+          return carregarIndiceSeriesPlay();
+        });
+        seguro(function () {
+          return window.SaimoFicha && SaimoFicha.ensureIndex ? SaimoFicha.ensureIndex() : null;
+        });
+        seguro(function () {
+          return window.SaimoAPI && SaimoAPI.loadVodDestaques ? SaimoAPI.loadVodDestaques() : null;
+        });
+        seguro(function () {
+          return garantirLancamentosFilmesMenu("ondemand");
+        });
+        ["animes", "doramas", "novelas", "kids"].forEach(function (k) {
+          seguro(function () {
+            return garantirColecao(k);
+          });
+        });
+      },
+      ondemand: function (aba) {
+        aba = aba || "tudo";
+        if (!odNxRows[aba]) odNxRows[aba] = odNxMontar(aba);
+        return odNxRows[aba];
+      },
+      odAbas: function () {
+        return OD_ABAS;
+      },
+      /* ---- Favoritos (visual novo): as mesmas fileiras da tela classica ---- */
+      entrarFavoritos: function () {
+        var fim = function fim(rows) {
+          favNxRows = rows || [];
+          try {
+            var nomes = [];
+            favNxRows.forEach(function (r) {
+              if (r.title === "Canais ao vivo") r.items.forEach(function (c) {
+                nomes.push(c.name);
+              });
+            });
+            if (nomes.length && window.SaimoEpg) SaimoEpg.ensure(nomes);
+          } catch (e) {}
+          if (window.NX2) NX2.atualizar();
+        };
+        /* Como a tela classica: espera acervo e indice de fichas, senao o filme nao e achado e cai em "Outros" sem capa. */
+        try {
+          if (xtreamEstaLigado()) aplicarXtreamNoAcervo();
+        } catch (e0) {}
+        var esperas = [];
+        var seguro = function seguro(fn) {
+          try {
+            var p = fn();
+            if (p && p.then) esperas.push(p.catch(function () {}));
+          } catch (e1) {}
+        };
+        seguro(function () {
+          return carregarAcervo();
+        });
+        seguro(function () {
+          return window.SaimoFicha && SaimoFicha.ensureIndex ? SaimoFicha.ensureIndex() : null;
+        });
+        seguro(function () {
+          return carregarIndiceSeriesPlay();
+        });
+        Promise.all(esperas).then(function () {
+          return montarFavoritos();
+        }).then(fim, function () {
+          fim([]);
+        });
+      },
+      favInfo: function () {
+        return {
+          carregado: favNxRows !== null
+        };
+      },
+      favoritos: function () {
+        return (favNxRows || []).map(function (r, i) {
+          return {
+            title: r.title,
+            items: r.items.slice(0, 60).map(nxGarantirCapa),
+            live: r.title === "Canais ao vivo"
+          };
+        });
+      },
+      abrirFav: function (item) {
+        if (!item) return;
+        if (item.type === "radio") {
+          playRadio(item);
+          return;
+        }
+        if (item.type === "channel") {
+          this.tocarCanal(item);
+          return;
+        }
+        this.abrirOd(item);
+      },
+      favNomes: function () {
+        return getFavorites();
+      },
+      ehFav: function (item) {
+        return !!item && isFavorited(item.title || item.name || "");
+      },
+      alternarFav: function (item) {
+        if (item) toggleFavorite(item);
+      },
+      abrirCategoria: function (sec) {
+        if (sec) openBrowse(sec);
+      },
+      abrirAz: function (sec) {
+        if (!sec) return;
+        telaAcervo = "home";
+        returnScreen = "home";
+        abrirAz(sec);
+      },
+      abrirOd: function (item) {
+        if (!item) return;
+        telaAcervo = "home";
+        returnScreen = "home";
+        var colecao = item.marca === "a" || item.marca === "d" || item.kind === "anime" || item.kind === "dorama";
+        var seguir = function seguir() {
+          if (item.type === "movie") openInfoPanel(item);else if (item.type === "series") openSeriesScreen(item);
+        };
+        if (colecao) {
+          enrichItem(item).then(function () {
+            return ligarColecao(item);
+          }).then(seguir, seguir);
+        } else seguir();
+      },
+      /* ---- Radios (visual novo): fileiras por aba (Favoritas, Recentes, estilos) ---- */
+      entrarRadios: function () {
+        radiosNxRows = null;
+        var pronto = function pronto() {
+          radiosNxRows = radiosNxMontar();
+          if (window.NX2) NX2.atualizar();
+        };
+        try {
+          if (window.SaimoExtra && SaimoExtra.radios) {
+            SaimoExtra.radios().then(function (l) {
+              radiosData = radiosVivas(l || []);
+              pronto();
+            }).catch(function () {
+              pronto();
+            });
+          } else pronto();
+        } catch (e) {
+          pronto();
+        }
+      },
+      radios: function () {
+        return radiosNxRows || [];
+      },
+      radiosInfo: function () {
+        return {
+          carregado: radiosNxRows !== null,
+          total: radiosData.length
+        };
+      },
+      radioEstado: function (item) {
+        if (!item || !radioAtual || radioAtual.name !== (item.name || item.title)) return "";
+        return radioAudio && radioAudio.paused ? "pausada" : "tocando";
+      },
+      radioAgora: function () {
+        if (!radioAtual) return null;
+        return {
+          name: radioAtual.name,
+          pausada: !!(radioAudio && radioAudio.paused),
+          logo: radioAtual.logo || "",
+          timer: radioTimerMin
+        };
+      },
+      radioOuvir: function (item, lista) {
+        if (!item) return;
+        if (radioAtual && radioAtual.name === (item.name || item.title)) alternarRadio();else playRadio(item, lista && lista.length ? lista : null);
+      },
+      radioTimer: function () {
+        alternarTimerRadio(true);
+        return radioTimerMin;
+      },
+      radioTimerMin: function () {
+        return radioTimerMin;
+      },
+      radioVizinha: function (d) {
+        radioVizinha(d);
+      },
+      radioParar: function () {
+        pararRadio();
+      },
+      radiosRecalcular: function () {
+        radiosNxRows = radiosNxMontar();
+      },
+      secao: function (sec) {
+        if (sec === "buscar") openSearch();else if (sec === "jogos") openJogosHoje();else if (sec === "radios") openRadios();else if (sec === "ajustes") openSettings();else if (sec === "ondemand" || sec === "favoritos") openBrowse(sec);else if (sec !== "home") enterSection(sec);
+      }
+    };
+    var radiosNxRows = null;
+    function radiosNxMontar() {
+      var todas = (radiosData || []).map(function (r) {
+        return {
+          type: "radio",
+          title: r.name,
+          name: r.name,
+          posterUrl: r.logo || "",
+          logo: r.logo || "",
+          url: r.url,
+          sources: [],
+          estilo: window.SaimoRadio ? SaimoRadio.estilo(r.name) : ""
+        };
+      });
+      var porNome = {};
+      todas.forEach(function (x) {
+        porNome[x.name] = x;
+      });
+      var rows = [];
+      var add = function add(title, lista, max) {
+        if (lista.length) rows.push({
+          title: title,
+          items: lista.slice(0, max || 80),
+          radio: true
+        });
+      };
+      add("Favoritas", todas.filter(function (x) {
+        return isFavorited(x.name);
+      }));
+      if (window.SaimoRadio) {
+        add("Recentes", SaimoRadio.recentes(radiosData).map(function (r) {
+          return porNome[r.name];
+        }).filter(Boolean), 30);
+        SaimoRadio.abas(radiosData, ehRadioFav).forEach(function (a) {
+          if (a === "Favoritas" || a === "Recentes" || a === "Todas") return;
+          add(a, todas.filter(function (x) {
+            return x.estilo === a;
+          }));
+        });
+      }
+      add("Todas as rádios", todas, 200);
+      return rows;
+    }
+    var favNxRows = null;
+    /* Itens de colecao (animes, doramas...) as vezes chegam sem posterUrl: busca a capa na ficha, com e sem o ano no titulo. */
+    function nxGarantirCapa(it) {
+      if (!it || it.posterUrl || it.type === "channel" || it.type === "radio") return it;
+      try {
+        var nome = it.title || it.name || "";
+        var limpo = stripYear(nome);
+        var c = "";
+        if (window.SaimoFicha && SaimoFicha.capaDe) {
+          c = SaimoFicha.capaDe(nome, true) || SaimoFicha.capaDe(limpo, true) || SaimoFicha.capaDe(nome, false) || SaimoFicha.capaDe(limpo, false) || "";
+        }
+        if (!c) c = it.poster || it.capa || it.image || it.cover || it.logo || "";
+        if (c) it.posterUrl = c;
+      } catch (e) {}
+      return it;
+    }
+    var odNxRows = {};
+    var OD_ABAS = [["tudo", "Tudo"], ["filmes", "Filmes"], ["series", "Séries"], ["animes", "Animes"], ["doramas", "Doramas"], ["novelas", "Novelas"], ["kids", "Kids"]];
+    function odNxMontar(aba) {
+      aba = aba || "tudo";
+      var rows = [];
+      var add = function add(title, items) {
+        if (items && items.length) rows.push({
+          title: title,
+          items: items.slice(0, 40)
+        });
+      };
+      var tenta = function tenta(fn) {
+        try {
+          fn();
+        } catch (e) {}
+      };
+      var altaFilmes = function altaFilmes() {
+        var pa = function pa(n) {
+          return /^em alta$/i.test(n);
+        };
+        var nome = nomeFilaDestaque("filmes", pa, "Filmes em alta");
+        add(/^em alta$/i.test(nome) ? "Filmes em alta" : nome, cardsDestaqueSecao("filmes", pa));
+      };
+      var altaSeries = function altaSeries() {
+        var pb = function pb(n) {
+          return /em alta/i.test(n);
+        };
+        var nome = nomeFilaDestaque("series", pb, "Séries em alta");
+        add(/^em alta$/i.test(nome) ? "Séries em alta" : nome, cardsDestaqueSecao("series", pb));
+      };
+      var generos = function generos(serie, max) {
+        if (!window.SaimoGenerosOd || !window.SaimoFicha || !SaimoFicha.loaded || !SaimoFicha.listarPorGenero) return;
+        var n = 0;
+        SaimoGenerosOd.ORDEM.forEach(function (g) {
+          if (n >= max) return;
+          var recs = SaimoFicha.listarPorGenero(serie, g, 24, true) || [];
+          var items = [];
+          recs.forEach(function (r) {
+            var c = cardHubGenero(r, serie);
+            if (c) items.push(c);
+          });
+          if (items.length >= 4) {
+            n++;
+            add(g, items);
+          }
+        });
+      };
+      var colecao = function colecao(kind, nome) {
+        var lanc = lancamentosDaSecao(kind);
+        add("Lançamentos", lanc);
+        var vistos = Object.create(null);
+        lanc.forEach(function (c) {
+          vistos[c.title] = 1;
+        });
+        var mais = [];
+        (colecaoCache[kind] || []).forEach(function (it) {
+          if (!it || vistos[it.title] || mais.length >= 40) return;
+          mais.push(cardDoAcervo(it, itemEhSerie(it, true)));
+        });
+        add("Mais " + nome, mais);
+      };
+      if (aba === "tudo") {
+        tenta(function () {
+          add("Lançamentos", lancamentosFilmesPlay());
+        });
+        tenta(altaFilmes);
+        tenta(altaSeries);
+        tenta(function () {
+          add("Séries novas", lancamentosDaSecao("series"));
+        });
+        [["animes", "Animes"], ["doramas", "Doramas"], ["novelas", "Novelas"], ["kids", "Kids"]].forEach(function (d) {
+          tenta(function () {
+            add(d[1], lancamentosDaSecao(d[0]));
+          });
+        });
+        var cats = [];
+        OD_ABAS.slice(1).forEach(function (d) {
+          cats.push(odNxCat(d[0], d[1]));
+        });
+        rows.push({
+          title: "Explorar por categoria",
+          items: cats,
+          cat: true
+        });
+        return rows;
+      }
+      tenta(function () {
+        add("Continue assistindo", continueDaSecao(aba));
+      });
+      tenta(function () {
+        add("Minha lista", favoritosDaSecao(aba));
+      });
+      if (aba === "filmes") {
+        tenta(function () {
+          add("Lançamentos", lancamentosFilmesPlay());
+        });
+        tenta(altaFilmes);
+        tenta(function () {
+          generos(false, 18);
+        });
+      } else if (aba === "series") {
+        tenta(altaSeries);
+        tenta(function () {
+          add("Séries novas", lancamentosDaSecao("series"));
+        });
+        tenta(function () {
+          generos(true, 18);
+        });
+      } else {
+        var nomes = {
+          animes: "animes",
+          doramas: "doramas",
+          novelas: "novelas",
+          kids: "kids"
+        };
+        tenta(function () {
+          colecao(aba, nomes[aba] || aba);
+        });
+      }
+      var rot = "";
+      OD_ABAS.forEach(function (d) {
+        if (d[0] === aba) rot = d[1];
+      });
+      var az = odNxCat(aba, "Todos os títulos · A–Z");
+      az.az = true;
+      rows.push({
+        title: "Ordem alfabética",
+        items: [az],
+        cat: true
+      });
+      return rows;
+    }
+    function odNxCat(secao, nome) {
+      var n = 0;
+      var capas = [];
+      try {
+        n = contagemSecao(secao);
+      } catch (e) {}
+      try {
+        capas = capasDaSecao(secao, 3);
+      } catch (e2) {}
+      return {
+        type: "cat",
+        title: nome,
+        secao: secao,
+        count: n,
+        capas: capas
+      };
     }
     function menuForaDaTela() {
       if (!homeScroll || !homeHeader) return false;
@@ -4292,13 +5138,23 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       var info = document.createElement("div");
       info.className = "jogo-hoje-info";
-      var estado = document.createElement("span");
+      var estado = document.createElement("div");
       estado.className = "jogo-hoje-estado " + (vivo ? "vivo" : fimDeJogo ? "fim" : futuro ? "breve" : "");
-      estado.textContent = vivo ? "AO VIVO" + (j.tempo ? " · " + fmtTempoJogo(j.tempo) : "") : fimDeJogo ? j.tempo : futuro ? "EM BREVE" : quando;
-      info.appendChild(estado);
-      var resto = ehDia ? [quando, "sem canal"].filter(Boolean).join(" · ") : [vivo ? quando : "", j.liga, canal].filter(Boolean).join(" · ");
+      var badge = document.createElement("span");
+      badge.className = "jogo-hoje-badge";
+      badge.textContent = vivo ? "AO VIVO" : fimDeJogo ? j.tempo : futuro ? "EM BREVE" : quando;
+      estado.appendChild(badge);
+      [vivo && j.tempo ? fmtTempoJogo(j.tempo) : "", !ehDia && (vivo || futuro) ? quando : ""].forEach(function (t) {
+        if (!t) return;
+        var subEstado = document.createElement("span");
+        subEstado.className = "jogo-hoje-quando";
+        subEstado.textContent = t;
+        estado.appendChild(subEstado);
+      });
+      var resto = ehDia ? [quando, "sem canal"].filter(Boolean).join(" · ") : [j.liga, canal].filter(Boolean).join(" · ");
       var fora = ehDia ? "" : j.canal ? "" : canal ? " · canal fora da lista" : "";
-      if (resto || fora) info.appendChild(document.createTextNode((resto ? " · " + resto : "") + fora));
+      if (resto || fora) info.appendChild(document.createTextNode(resto + fora));
+      row.appendChild(estado);
       row.appendChild(times);
       row.appendChild(info);
       row.addEventListener("click", function () {
@@ -4429,14 +5285,67 @@ document.addEventListener("DOMContentLoaded", function () {
       c.textContent = texto;
       return c;
     }
+    /* Painel lateral: o time em foco (ou o lider) com escudo grande e numeros. */
+    function painelTabela(l) {
+      var box = document.getElementById("tabela-painel");
+      if (!box) return;
+      box.innerHTML = "";
+      if (!l) return;
+      var topo = document.createElement("div");
+      topo.className = "tp-topo";
+      var esc = escudoPartida(l.time, l.logo);
+      var cx = document.createElement("div");
+      cx.className = "tp-escudo";
+      cx.appendChild(esc);
+      topo.appendChild(cx);
+      var nm = document.createElement("div");
+      nm.className = "tp-nome";
+      nm.textContent = l.time || "";
+      topo.appendChild(nm);
+      var pos = document.createElement("div");
+      pos.className = "tp-pos";
+      pos.textContent = l.pos + "º colocado";
+      topo.appendChild(pos);
+      box.appendChild(topo);
+      var grade = document.createElement("div");
+      grade.className = "tp-grade";
+      [["Pontos", l.pontos], ["Jogos", l.jogos], ["Vitórias", l.vitorias], ["Empates", l.empates], ["Derrotas", l.derrotas], ["Saldo", l.saldo]].forEach(function (par) {
+        if (par[1] === undefined || par[1] === "" || par[1] === null) return;
+        var c = document.createElement("div");
+        c.className = "tp-cel";
+        var v = document.createElement("b");
+        v.textContent = par[1];
+        var k = document.createElement("span");
+        k.textContent = par[0];
+        c.appendChild(v);
+        c.appendChild(k);
+        grade.appendChild(c);
+      });
+      box.appendChild(grade);
+      var pts = parseInt(l.pontos, 10);
+      var jg = parseInt(l.jogos, 10);
+      if (!isNaN(pts) && jg > 0) {
+        var ap = Math.min(100, Math.round(pts / (jg * 3) * 100));
+        var barra = document.createElement("div");
+        barra.className = "tp-apr";
+        barra.innerHTML = '<span>Aproveitamento</span><b>' + ap + '%</b><div class="tp-barra"><i style="width:' + ap + '%"></i></div>';
+        box.appendChild(barra);
+      }
+    }
     function focoTabela() {
       if (tabelaZona === "chips") {
+        var primeira = tabelaListEl && tabelaListEl.querySelector(".tabela-row:not(.tabela-head)");
+        painelTabela(primeira && primeira._d || null);
         var chips = tabelaChipsEl ? tabelaChipsEl.children : [];
         if (chips.length) setFocus(chips[Math.min(tabelaLiga, chips.length - 1)]);
         return;
       }
       var itens = itensTabela();
-      if (itens.length) setFocus(itens[Math.min(tabelaIndex, itens.length - 1)]);
+      if (itens.length) {
+        var alvo = itens[Math.min(tabelaIndex, itens.length - 1)];
+        setFocus(alvo);
+        painelTabela(alvo._d || null);
+      }
     }
     function renderTabelaChips() {
       if (!tabelaChipsEl) return;
@@ -4498,6 +5407,7 @@ document.addEventListener("DOMContentLoaded", function () {
         vazio.className = "tabela-vazio";
         vazio.textContent = "Esta liga não tem tabela no momento.";
         tabelaListEl.appendChild(vazio);
+        painelTabela(null);
         focoTabela();
         return;
       }
@@ -4516,6 +5426,7 @@ document.addEventListener("DOMContentLoaded", function () {
           var este = rowIdx++;
           var row = document.createElement("div");
           row.className = "tabela-row";
+          row._d = l;
           row.appendChild(celulaTabela("t-pos", String(l.pos)));
           var time = document.createElement("span");
           time.className = "t-time";
@@ -6112,7 +7023,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var hit = lista.find(function (s) {
           return fold(s.title) === alvo;
         });
-        if (hit && itemPassaAdulto(hit)) out.push(cardDoAcervo(hit, true));
+        if (hit && itemPassaAdulto(hit)) out.push(cardDoAcervo(hit, itemEhSerie(hit, true)));
       });
       return out;
     }
@@ -6145,7 +7056,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return anoDeItem(b) - anoDeItem(a) || String(a.title || "").localeCompare(String(b.title || ""), "pt-BR");
       });
       return lista.slice(0, 48).map(function (it) {
-        return cardDoAcervo(it, serie);
+        return cardDoAcervo(it, itemEhSerie(it, serie));
       });
     }
     function cacheDestaques() {
@@ -6235,7 +7146,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var out = [];
       var i;
       for (i = 0; i < all.length; i++) {
-        if (itemNaDecada(all[i], faixa)) out.push(cardDoAcervo(all[i], serie));
+        if (itemNaDecada(all[i], faixa)) out.push(cardDoAcervo(all[i], itemEhSerie(all[i], serie)));
       }
       return out;
     }
@@ -7562,6 +8473,7 @@ document.addEventListener("DOMContentLoaded", function () {
           while (1) switch (_context17.p = _context17.n) {
             case 0:
               gradeAz = true;
+              gradeFicha = false;
               gradeGenero = genero || "";
               gradeVolta = browseKind;
               telaAcervo = "catalog";
@@ -7617,11 +8529,23 @@ document.addEventListener("DOMContentLoaded", function () {
               if (secao === "series") base = itensSerieSemAnime(catalogItems(seriesRows));else base = catalogItems(filmesRows);
             case 7:
               isSeries = secao !== "filmes";
+              if (ajNx2() && window.SaimoFicha && SaimoFicha.listar && (secao === "filmes" || secao === "series") && !genero && !opts.decada && !opts.combo) {
+                gradeFicha = true;
+                var recsAz = SaimoFicha.listar(secao === "series", null, 0, false);
+                if (secao === "series") recsAz = recsSerieSemAnime(recsAz);
+                base = [];
+                recsAz.forEach(function (rec) {
+                  if (!rec || !(rec.titulo || rec.title)) return;
+                  var cardAz = cardDoAcervo(SaimoFicha.cardDeRec ? SaimoFicha.cardDeRec(rec, secao === "series") : rec, secao === "series");
+                  if (cardAz && itemPassaAdulto(cardAz)) base.push(cardAz);
+                });
+                if (!base.length) gradeFicha = false;
+              }
               if (window.SaimoFicha && SaimoFicha.listar && (secao === "filmes" || secao === "series") && (genero || opts.decada || opts.combo)) {
                 if (genero) recs = SaimoFicha.listarPorGenero(isSeries, genero, 0, false);else if (opts.decada) recs = SaimoFicha.listarPorDecada(isSeries, opts.decada, 0, false);else recs = SaimoFicha.listarCombo(isSeries, opts.combo, 0, false);
                 base = cardsDaFicha(recs, isSeries);
               }
-              if (usarCatalogoLazy() && !genero && !opts.decada && !opts.combo && (secao === "filmes" || secao === "series")) {
+              if (!gradeFicha && usarCatalogoLazy() && !genero && !opts.decada && !opts.combo && (secao === "filmes" || secao === "series")) {
                 gradeItens = [];
                 letras = SaimoCatalogo.LETRAS.slice();
                 subs = letras;
@@ -7855,7 +8779,7 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       var catName = tabs[catIdx] ? tabs[catIdx].textContent : "";
       if (gradeAz) {
-        if (usarCatalogoLazy() && isLetraCat(catName) && (currentSection === "filmes" || currentSection === "series")) {
+        if (!gradeFicha && usarCatalogoLazy() && isLetraCat(catName) && (currentSection === "filmes" || currentSection === "series")) {
           var tipoCat = currentSection === "series" ? "series" : "filmes";
           garantirLetraAcervo(tipoCat, catName).then(function (items) {
             activeItemList = currentSection === "series" ? itensSerieSemAnime(items) : items.slice();
@@ -8341,11 +9265,11 @@ document.addEventListener("DOMContentLoaded", function () {
       infoEls.category.textContent = (ficha.generos || []).slice(0, 3).join(" · ") || infoEls.category.textContent;
       if (ficha.trailer) setTrailer(ficha.trailer);
       infoEls.overview.textContent = ficha.sinopse || "Sinopse indisponível.";
-      if (infoEls.backdrop) infoEls.backdrop.style.backgroundImage = "";
       if (ficha.capa) {
         infoEls.poster.src = ficha.capa;
         infoEls.poster.classList.add("visible");
       }
+      fichaFundo(infoEls.backdrop, infoEls.poster.src);
       paintCast(infoEls.cast, ficha.elenco || []);
       markOverviewScroll(infoEls.overview);
     }
@@ -8385,7 +9309,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 infoEls.poster.src = window.SaimoCapas ? SaimoCapas.urlLeve(item.posterUrl) : item.posterUrl;
                 infoEls.poster.classList.add("visible");
               }
-              if (infoEls.backdrop) infoEls.backdrop.style.backgroundImage = "";
+              fichaFundo(infoEls.backdrop, item.posterUrl ? infoEls.poster.src : "");
               infoEls.btnFav.textContent = isFavorited(item.title) ? "★  Favorito" : "Favoritar";
               fontesOrdenadas = window.SaimoAjustes ? SaimoAjustes.ordenarFontes(item.sources || [], "") : item.sources || [];
               infoSourceIndex = 0;
@@ -8530,6 +9454,11 @@ document.addEventListener("DOMContentLoaded", function () {
         restaurarBrowse();
         return;
       }
+      if (ajNx2()) {
+        /* No visual novo o fluxo sempre volta ao inicio (returnScreen vira "series"/"info" ao tocar). */
+        returnToHome();
+        return;
+      }
       if (returnScreen === "home" || returnScreen === "search") {
         if (returnScreen === "search") {
           currentScreen = "search";
@@ -8643,6 +9572,20 @@ document.addEventListener("DOMContentLoaded", function () {
       if (n) return n + ". " + (ep && ep.title || "Episódio");
       return ep && ep.title || "Episódio";
     }
+    var epDetCache = {};
+    function aplicarDetEp(card, ep, d) {
+      if (!card || !d) return;
+      var name = card.querySelector(".ep-name");
+      var thumb = card.querySelector(".ep-thumb");
+      if (name && d.nome) name.textContent = rotuloEpisodio(ep, d.nome);
+      if (thumb && d.imagem) thumb.src = d.imagem;
+      var sub = card.querySelector(".ep-sub");
+      if (sub && d.duracao && (sub.textContent || "").indexOf("Parou") !== 0) {
+        sub.textContent = formatDuracao(d.duracao);
+      }
+      var sin = card.querySelector(".ep-sinopse");
+      if (sin && d.sinopse) sin.textContent = d.sinopse;
+    }
     function buildEpCard(ep, modo) {
       var card = document.createElement("div");
       card.className = "ep-card";
@@ -8671,10 +9614,16 @@ document.addEventListener("DOMContentLoaded", function () {
       bar.appendChild(fill);
       body.appendChild(name);
       body.appendChild(sub);
-      if (modo === "ficha") body.appendChild(sin);
+      body.appendChild(sin);
       card.appendChild(thumb);
+      var num = document.createElement("div");
+      num.className = "ep-num";
+      num.textContent = ep && ep.episode != null ? ep.episode : "";
+      card.appendChild(num);
       card.appendChild(body);
       card.appendChild(bar);
+      var cacheTemp = epDetCache[currentSeriesItem.title + "|" + (parseInt(seriesSeasons[seriesSeasonIndex], 10) || 1)];
+      if (cacheTemp) aplicarDetEp(card, ep, cacheTemp[parseInt(ep.episode, 10)]);
       return card;
     }
     function syncSeriesEpisodeLists() {
@@ -8727,10 +9676,10 @@ document.addEventListener("DOMContentLoaded", function () {
         rotulo: "Produção",
         valor: ficha.produtora || ""
       }]);
-      if (seriesEls.backdrop) seriesEls.backdrop.style.backgroundImage = "";
       var capa = ficha.capa || item && item.posterUrl || "";
       if (seriesEls.poster && capa) {
         seriesEls.poster.src = capa;
+        fichaFundo(seriesEls.backdrop, capa);
         seriesEls.poster.classList.add("visible");
       }
       paintCast(seriesEls.cast, ficha.elenco || []);
@@ -8831,6 +9780,7 @@ document.addEventListener("DOMContentLoaded", function () {
         seriesEls.poster.classList.remove("visible");
         if (item.posterUrl) {
           seriesEls.poster.src = window.SaimoCapas ? SaimoCapas.urlLeve(item.posterUrl) : item.posterUrl;
+          fichaFundo(seriesEls.backdrop, seriesEls.poster.src);
           seriesEls.poster.classList.add("visible");
         }
       }
@@ -8983,19 +9933,8 @@ document.addEventListener("DOMContentLoaded", function () {
           while (1) switch (_context23.n) {
             case 0:
               paintCard = function _paintCard(card, ep) {
-                if (!card) return;
-                var d = detalhes[parseInt(ep.episode, 10)];
-                if (!d) return;
-                var name = card.querySelector(".ep-name");
-                var thumb = card.querySelector(".ep-thumb");
-                if (name && d.nome) name.textContent = rotuloEpisodio(ep, d.nome);
-                if (thumb && d.imagem) thumb.src = d.imagem;
-                var sub = card.querySelector(".ep-sub");
-                if (sub && d.duracao && (sub.textContent || "").indexOf("Parou") !== 0) {
-                  sub.textContent = formatDuracao(d.duracao);
-                }
-                var sin = card.querySelector(".ep-sinopse");
-                if (sin && d.sinopse) sin.textContent = d.sinopse;
+                if (!card || !detalhes) return;
+                aplicarDetEp(card, ep, detalhes[parseInt(ep.episode, 10)]);
               };
               if (!(!window.SaimoFicha || !currentSeriesItem)) {
                 _context23.n = 1;
@@ -9008,6 +9947,7 @@ document.addEventListener("DOMContentLoaded", function () {
               return SaimoFicha.temporada(currentSeriesItem.title, season);
             case 2:
               detalhes = _context23.v;
+              if (detalhes && currentSeriesItem) epDetCache[currentSeriesItem.title + "|" + season] = detalhes;
               cards = seriesEls.episodes ? seriesEls.episodes.children : [];
               seriesEpisodesView.forEach(function (ep, i) {
                 return paintCard(cards[i], ep);
@@ -9016,6 +9956,7 @@ document.addEventListener("DOMContentLoaded", function () {
               seriesEpisodesView.forEach(function (ep, i) {
                 return paintCard(fichaCards[i], ep);
               });
+              pintarDetalheEp();
             case 3:
               return _context23.a(2);
           }
@@ -9027,6 +9968,11 @@ document.addEventListener("DOMContentLoaded", function () {
       seriesScreen.classList.remove("active");
       if (telaAcervo === "browse") {
         restaurarBrowse();
+        return;
+      }
+      if (ajNx2()) {
+        /* No visual novo o fluxo sempre volta ao inicio (returnScreen vira "series"/"info" ao tocar). */
+        returnToHome();
         return;
       }
       if (returnScreen === "home" || returnScreen === "search") {
@@ -9061,7 +10007,33 @@ document.addEventListener("DOMContentLoaded", function () {
       var idx = (currentSeriesItem.episodes || []).indexOf(ep);
       playSelectedEpisode(idx >= 0 ? idx : 0);
     }
+    function pintarDetalheEp() {
+      var box = document.getElementById("series-ep-detalhe");
+      if (!box) return;
+      var card = ajNx2() && seriesView === "episodes" && seriesZone === "episodes" && seriesEls.episodes ? seriesEls.episodes.children[seriesEpIndex] : null;
+      if (!card || !card.querySelector(".ep-name")) {
+        box.className = "ep-detalhe";
+        return;
+      }
+      var sin = card.querySelector(".ep-sinopse");
+      var sub = card.querySelector(".ep-sub");
+      box.innerHTML = "";
+      var t = document.createElement("div");
+      t.className = "ed-t";
+      t.textContent = card.querySelector(".ep-name").textContent;
+      var m = document.createElement("div");
+      m.className = "ed-m";
+      m.textContent = sub ? sub.textContent : "";
+      var p = document.createElement("p");
+      p.className = "ed-p";
+      p.textContent = sin && sin.textContent ? sin.textContent : "Sem sinopse disponível para este episódio.";
+      box.appendChild(t);
+      if (m.textContent) box.appendChild(m);
+      box.appendChild(p);
+      box.className = "ep-detalhe on";
+    }
     function updateSeriesFocus() {
+      pintarDetalheEp();
       if (seriesView === "ficha") {
         if (seriesZone === "back") setFocus(seriesEls.btnBack);else if (seriesZone === "play") focusSeriesFichaButton();else if (seriesZone === "cast") {
           var cards = seriesEls.cast ? seriesEls.cast.children : [];
@@ -9570,7 +10542,10 @@ document.addEventListener("DOMContentLoaded", function () {
       catsMaisItens.forEach(function (item, i) {
         var card = document.createElement("div");
         card.className = "cats-mais-card" + (i === catsMaisIndex ? " focused" : "");
-        card.innerHTML = '<div class="cats-mais-nome">' + limparNomeCat(item.nome) + '</div><div class="cats-mais-n">' + item.n + " canais</div>";
+        var nomeLimpo = limparNomeCat(item.nome);
+        card.style.setProperty("--h", String((i * 47 + 200) % 360));
+        card.innerHTML = '<div class="cats-mais-ic"></div><div class="cats-mais-nome">' + nomeLimpo + '</div><div class="cats-mais-n">' + item.n + " canais</div>";
+        card.firstChild.textContent = String(nomeLimpo || "").replace(/[^A-Za-zÀ-ÿ0-9]/g, "").charAt(0).toUpperCase();
         card.addEventListener("click", function () {
           escolherCategoriaMais(item.nome);
         });
@@ -9880,9 +10855,13 @@ document.addEventListener("DOMContentLoaded", function () {
         if (card.classList.contains("zap-centro")) requestAnimationFrame(rolarFaixa);
       });
     }
+    function itemFocoZap() {
+      return zapLista[zapIndex] || player.currentChannel;
+    }
     function chipOrigemAtual() {
-      var ch = player.currentChannel;
-      var s = ch && ch.sources && ch.sources[player.currentSourceIndex];
+      var ch = itemFocoZap();
+      var noAr = player.currentChannel;
+      var s = ch && noAr && buscaChave(nomeDoItem(ch)) === buscaChave(noAr.name) ? noAr.sources && noAr.sources[player.currentSourceIndex] : ch && ch.sources && ch.sources[0];
       return {
         origem: window.SaimoCanaisAoVivo ? SaimoCanaisAoVivo.origemFonte(s, ch) : origemCanal(ch),
         texto: rotuloOrigem(ch, s)
@@ -9891,7 +10870,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function atualizarChipOrigemZap() {
       var box = document.getElementById("zap-atual");
       var chip = box && box.querySelector(".zap-atual-chip");
-      if (!chip || !player.currentChannel) return;
+      if (!chip || !itemFocoZap()) return;
       var info = chipOrigemAtual();
       chip.className = "zap-atual-chip origem-badge origem-" + info.origem;
       chip.textContent = info.texto;
@@ -9899,9 +10878,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     function pintarCanalNoAr() {
       var box = document.getElementById("zap-atual");
-      var ch = player.currentChannel;
+      var ch = itemFocoZap();
       if (!box || !ch) return;
-      var marca = buscaChave(ch.name);
+      var marca = buscaChave(nomeDoItem(ch));
       if (box.dataset.canal === marca && box.childElementCount) {
         atualizarChipOrigemZap();
         return;
@@ -9912,7 +10891,7 @@ document.addEventListener("DOMContentLoaded", function () {
       topo.className = "zap-atual-topo";
       var nome = document.createElement("div");
       nome.className = "zap-atual-nome";
-      nome.textContent = ch.name || "";
+      nome.textContent = nomeDoItem(ch) || "";
       var chip = document.createElement("div");
       chip.className = "zap-atual-chip origem-badge";
       topo.appendChild(nome);
@@ -9935,6 +10914,9 @@ document.addEventListener("DOMContentLoaded", function () {
       box.appendChild(barra);
       box.appendChild(seguir);
       box.appendChild(resumo);
+      var prox = document.createElement("div");
+      prox.className = "zap-atual-prox";
+      box.appendChild(prox);
       if (!window.SaimoEpg) return;
       SaimoEpg.programas(ch).then(function (list) {
         if (!zapAberta || box.dataset.canal !== marca) return;
@@ -9942,13 +10924,33 @@ document.addEventListener("DOMContentLoaded", function () {
         var cur = nn && nn.current;
         programa.textContent = cur && cur.title || "Ao vivo";
         hora.textContent = cur && cur.start && cur.stop ? SaimoEpg.hhmm(cur.start) + " – " + SaimoEpg.hhmm(cur.stop) : "";
+        if (cur && cur.stop > Date.now()) {
+          var restam = Math.max(1, Math.round((cur.stop - Date.now()) / 60000));
+          hora.textContent += "  ·  " + (restam >= 60 ? Math.floor(restam / 60) + " h " + (restam % 60 ? restam % 60 + " min" : "") : restam + " min") + " restantes";
+        }
+        prox.innerHTML = "";
+        var futuros = (list || []).filter(function (x) { return cur && x.start >= cur.stop; }).sort(function (x, y) { return x.start - y.start; }).slice(0, 3);
+        futuros.forEach(function (x) {
+          var it = document.createElement("div");
+          it.className = "zap-prox-item";
+          var h = document.createElement("span");
+          h.className = "zap-prox-hora";
+          h.textContent = SaimoEpg.hhmm(x.start);
+          var t = document.createElement("span");
+          t.className = "zap-prox-titulo";
+          t.textContent = x.title || "";
+          it.appendChild(h);
+          it.appendChild(t);
+          prox.appendChild(it);
+        });
         seguir.textContent = nn && nn.next && nn.next.title ? "A seguir · " + nn.next.title : "";
         aplicarBarraPrograma(barra, nn);
         resumo.textContent = cur && cur.desc || "";
         if (cur) {
           SaimoEpg.completar(cur).then(function (p) {
             if (!zapAberta || box.dataset.canal !== marca) return;
-            resumo.textContent = p && p.desc || "";
+            resumo.textContent = p && p.desc || "Sem sinopse disponível para este programa.";
+            resumo.classList.toggle("sem-sinopse", !(p && p.desc));
           });
         }
       });
@@ -10040,6 +11042,11 @@ document.addEventListener("DOMContentLoaded", function () {
           manter: true,
           nome: nomeCanal
         });
+        return;
+      }
+      if (ajNx2()) {
+        /* No visual novo nao existe tela classica de catalogo para onde voltar. */
+        returnToHome();
         return;
       }
       if (currentSection === "aovivo") {
@@ -10347,12 +11354,14 @@ document.addEventListener("DOMContentLoaded", function () {
               currentScreen = "search";
               showScreen("search");
               searchQuery = "";
-              searchZone = "kb";
+              searchZone = kbOculto ? "toggle" : "kb";
               kbIndex = 0;
               searchGroups = [];
+              aplicarKbOculto();
               renderSearchQuery();
+              if (window.NX2) NX2.atualizar();
               hintBusca = document.querySelector(".tv-search-hint");
-              if (hintBusca) hintBusca.textContent = "OK tecla · ▼ resultados · " + textoEscopoBusca(searchEscopo) + " · VOLTAR fecha";
+              if (hintBusca) hintBusca.textContent = "OK tecla · ▲ celular · ▼ resultados · " + textoEscopoBusca(searchEscopo) + " · VOLTAR fecha";
               if (searchResultsCount) searchResultsCount.textContent = "Digite 2 letras para buscar " + textoEscopoBusca(searchEscopo).replace("só ", "") + ".";
               updateSearchFocus();
               initSearchWorker();
@@ -10388,6 +11397,7 @@ document.addEventListener("DOMContentLoaded", function () {
       return _openSearch.apply(this, arguments);
     }
     function closeSearch() {
+      if (searchNativeEl) searchNativeEl.blur();
       searchSoCanais = false;
       searchEscopo = "tudo";
       searchModal.classList.remove("active");
@@ -10399,6 +11409,28 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     function renderSearchQuery() {
       searchQueryEl.textContent = (searchQuery || "") + "_";
+      if (searchNativeEl && searchNativeEl.value !== searchQuery) searchNativeEl.value = searchQuery || "";
+    }
+    /* Campo de texto de verdade: o teclado do celular (app LG ThinQ), teclado USB e o do controle magico digitam aqui em tempo real. */
+    if (searchNativeEl) {
+      searchNativeEl.addEventListener("input", function () {
+        searchQuery = searchNativeEl.value;
+        searchQueryEl.textContent = searchQuery + "_";
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(function () {
+          performSearch(searchQuery);
+        }, 200);
+      });
+    }
+    /* Ha o que navegar abaixo do teclado: resultados ou, no visual novo sem consulta, as sugestoes. */
+    function temNavBusca() {
+      if (searchGroups.length) return true;
+      return currentScreen === "search" && searchReturn === "home" && (searchQuery || "").length < 2 && !!window.NX2 && NX2.ativo();
+    }
+    function sairDoCampoBusca() {
+      if (searchNativeEl) searchNativeEl.blur();
+      searchZone = "kb";
+      updateSearchFocus();
     }
     var searchWorker = null;
     var searchWorkerReady = false;
@@ -10627,6 +11659,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (capa) it.posterUrl = capa;
     }
     function preencherCapasBusca() {
+      if (window.NX2) NX2.atualizar();
       if (!window.SaimoCapas || !searchResultsGrid) return;
       var pintar = function pintar() {
         var boxes = searchResultsGrid.children;
@@ -10785,6 +11818,19 @@ document.addEventListener("DOMContentLoaded", function () {
       preencherCapasBusca(geracao);
     }
     function updateSearchFocus() {
+      if (searchZone === "toggle") {
+        if (searchNativeEl && document.activeElement === searchNativeEl) searchNativeEl.blur();
+        if (searchKbToggleEl) setFocus(searchKbToggleEl);
+        return;
+      }
+      if (searchZone === "campo") {
+        if (searchNativeEl) {
+          setFocus(searchNativeEl);
+          searchNativeEl.focus();
+        }
+        return;
+      }
+      if (searchNativeEl && searchZone !== "campo" && document.activeElement === searchNativeEl) searchNativeEl.blur();
       if (searchZone === "kb") setFocus(kbKeys[kbIndex] || kbKeys[0]);else {
         var box = searchResultsGrid.children[searchGroup];
         var track = box && box.querySelector(".home-row-track");
@@ -10856,8 +11902,8 @@ document.addEventListener("DOMContentLoaded", function () {
       box.innerHTML = "";
       if (!SaimoListas.listas.length) {
         var vazio = document.createElement("div");
-        vazio.className = "settings-row";
-        vazio.innerHTML = '<div><div class="s-title">Nenhuma lista ainda</div><div class="s-desc">Manda o link pelo QR em Ligar com o celular.</div></div>';
+        vazio.className = "settings-row" + (ajNx2() ? " aj-row" : "");
+        vazio.innerHTML = (ajNx2() ? ajIcone("lista") : "") + '<div class="aj-tx"><div class="s-title">Nenhuma lista ainda</div><div class="s-desc">Manda o link pelo QR em Ligar com o celular.</div></div>';
         box.appendChild(vazio);
         return;
       }
@@ -10869,7 +11915,10 @@ document.addEventListener("DOMContentLoaded", function () {
         if (r.canais) partes.push(contaLista(r.canais, "canal", "canais"));
         if (r.filmes) partes.push(contaLista(r.filmes, "filme", "filmes"));
         if (r.eps) partes.push(contaLista(r.eps, "episódio", "episódios"));
-        row.innerHTML = '<div><div class="s-title">Lista ' + (i + 1) + (lista.ativa ? "" : " · desligada") + '</div><div class="s-desc">' + (partes.join(" · ") || "vazia") + ' · OK liga ou desliga · vermelho remove</div></div><div class="s-val">' + (lista.ativa ? "Ligada" : "Desligada") + "</div>";
+        if (ajNx2()) {
+          row.className += " aj-row";
+          row.innerHTML = ajIcone("lista") + '<div class="aj-tx"><div class="s-title">Lista ' + (i + 1) + '</div><div class="s-desc">' + (partes.join(" · ") || "vazia") + '</div></div><div class="s-val aj-val"><span>' + (lista.ativa ? "Ligada" : "Desligada") + '</span><i class="aj-sw' + (lista.ativa ? " on" : "") + '"><b></b></i></div>';
+        } else row.innerHTML = '<div><div class="s-title">Lista ' + (i + 1) + (lista.ativa ? "" : " · desligada") + '</div><div class="s-desc">' + (partes.join(" · ") || "vazia") + ' · OK liga ou desliga · vermelho remove</div></div><div class="s-val">' + (lista.ativa ? "Ligada" : "Desligada") + "</div>";
         box.appendChild(row);
       });
     }
@@ -11002,7 +12051,16 @@ document.addEventListener("DOMContentLoaded", function () {
             hint = "Xtream na TV desde " + (dd < 10 ? "0" : "") + dd + "/" + (mm < 10 ? "0" : "") + mm + " · OK baixa de novo";
           }
         }
-        row.innerHTML = "<div class=\"settings-row-title\">" + titulo + "</div><div class=\"settings-row-desc\">" + hint + "</div>";
+        if (ajNx2()) {
+          var ctl = "";
+          if (a.id === "saimoCat" || a.id === "xtreamCat") {
+            var lig = a.id === "saimoCat" ? SaimoOficial.catalogoSaimoLigado() : xtreamEstaLigado();
+            titulo = a.title;
+            ctl = "<span>" + (lig ? "Ligado" : "Desligado") + '</span><i class="aj-sw' + (lig ? " on" : "") + '"><b></b></i>';
+          } else ctl = '<svg class="aj-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+          row.className += " aj-row";
+          row.innerHTML = ajIcone(a.id) + '<div class="aj-tx"><div class="s-title">' + titulo + '</div><div class="s-desc">' + hint + '</div></div><div class="s-val aj-val">' + ctl + "</div>";
+        } else row.innerHTML = "<div class=\"settings-row-title\">" + titulo + "</div><div class=\"settings-row-desc\">" + hint + "</div>";
         row.addEventListener("click", function () {
           oficialItem = i;
           oficialZona = "itens";
@@ -11449,6 +12507,12 @@ document.addEventListener("DOMContentLoaded", function () {
       desc: "Listas do QR · ligar ou tirar daqui",
       type: "action"
     }, {
+      key: "editarInicio",
+      grupo: "listas",
+      title: "Editar início",
+      desc: "Escolha o que aparece na tela inicial",
+      type: "action"
+    }, {
       key: "fillScreen",
       grupo: "imagem",
       title: "Preencher a tela",
@@ -11548,6 +12612,23 @@ document.addEventListener("DOMContentLoaded", function () {
       desc: "Continue assistindo e progresso",
       type: "action"
     }];
+    if (window.SAIMO_BETA) {
+      SETTINGS_DEFS.push({
+        key: "visual",
+        grupo: "imagem",
+        title: "Visual",
+        desc: "Aparência da tela inicial",
+        type: "cycle",
+        opts: [["novo", "Novo"], ["classico", "Clássico"]]
+      }, {
+        key: "desempenho",
+        grupo: "imagem",
+        title: "Desempenho",
+        desc: "Efeitos visuais. Auto escolhe pela velocidade da TV",
+        type: "cycle",
+        opts: [["auto", "Auto"], ["leve", "Leve"], ["medio", "Médio"], ["alto", "Alto"]]
+      });
+    }
     function settingValueLabel(def, cfg) {
       if (def.type === "bool") {
         var on = !!cfg[def.key];
@@ -11583,6 +12664,73 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       if (settingsList && settingsList.children[settingsIndex]) setFocus(settingsList.children[settingsIndex]);
     }
+    var AJ_ICONES = {
+      ligar: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+      listas: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+      imagem: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+      play: '<path d="M6 4l14 8-14 8z"/>',
+      restricao: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+      sobre: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+      ligarCelular: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+      pularAbertura: '<path d="M6 4l14 8-14 8z"/>',
+      listasOficiais: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+      editarInicio: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+      minhasListas: '<path d="M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6"/>',
+      fillScreen: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+      audioPref: '<path d="M2 12h4l3-8 4 16 3-8h6"/>',
+      audioNorm: '<path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+      zeroDelay: '<path d="M13 2L3 14h9l-1 8 10-12h-9z"/>',
+      subSize: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+      autoSkip: '<path d="M5 4l10 8-10 8zM19 5v14"/>',
+      autoNext: '<path d="M5 4l10 8-10 8zM19 5v14"/>',
+      vistaAoVivo: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+      openLast: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+      clock24: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+      hideAdult: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+      setpin: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+      fontesBloqueadas: '<circle cx="12" cy="12" r="10"/><path d="M4.9 4.9l14.2 14.2"/>',
+      pacoteEmbutido: '<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3.3 7L12 12l8.7-5M12 22V12"/>',
+      clear: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+      visual: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 1 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4c3 0 5.6-2.5 5.6-5.6C23 6 18 2 12 2z"/>',
+      desempenho: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+      saimoCat: '<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3.3 7L12 12l8.7-5M12 22V12"/>',
+      xtreamCat: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+      parearCelular: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+      atualizar: '<path d="M21 12a9 9 0 0 0-15-6.7L3 8M3 3v5h5M3 12a9 9 0 0 0 15 6.7L21 16M21 21v-5h-5"/>',
+      restaurar: '<path d="M3 7v6h6M3 13a9 9 0 1 0 3-7.7L3 8"/>',
+      lista: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+      inicio: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+    };
+    function ajIcone(k) {
+      return '<svg class="aj-i" viewBox="0 0 24 24" aria-hidden="true">' + (AJ_ICONES[k] || AJ_ICONES.sobre) + "</svg>";
+    }
+    function fichaFundo(el, url) {
+      if (!el) return;
+      var st = el.style;
+      if (!url || !ajNx2()) {
+        st.backgroundImage = "";
+        return;
+      }
+      st.backgroundImage = "url(\"" + url + "\")";
+      st.backgroundRepeat = "no-repeat";
+      st.backgroundSize = "auto 100%";
+      st.backgroundPosition = "right center";
+    }
+    function ajNx2() {
+      return document.documentElement.className.indexOf("nx2-tema") !== -1;
+    }
+    function ajControle(def, cfg) {
+      if (def.type === "bool") {
+        var on = !!cfg[def.key];
+        return "<span>" + (def.on ? on ? def.on : def.off : on ? "Ligado" : "Desligado") + '</span><i class="aj-sw' + (on ? " on" : "") + '"><b></b></i>';
+      }
+      if (def.type === "cycle") {
+        return (def.opts || []).map(function (o) {
+          return '<span class="aj-ch' + (o[0] === cfg[def.key] ? " on" : "") + '">' + o[1] + "</span>";
+        }).join("");
+      }
+      return '<svg class="aj-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+    }
     function renderSettings() {
       var cfg = SaimoAjustes.ler();
       var g = SETTINGS_GRUPOS[settingsGrupo] || SETTINGS_GRUPOS[0];
@@ -11598,7 +12746,7 @@ document.addEventListener("DOMContentLoaded", function () {
           var b = document.createElement("button");
           b.type = "button";
           b.className = "tv-ajustes-nav-item";
-          b.innerHTML = '<div class="nav-title">' + item.title + '</div><div class="nav-desc">' + item.desc + "</div>";
+          b.innerHTML = (ajNx2() ? ajIcone(item.id) + "<div>" : "") + '<div class="nav-title">' + item.title + '</div><div class="nav-desc">' + item.desc + "</div>" + (ajNx2() ? "</div>" : "");
           b.addEventListener("click", function () {
             settingsGrupo = i;
             settingsIndex = 0;
@@ -11617,7 +12765,10 @@ document.addEventListener("DOMContentLoaded", function () {
           var titulo = def.key === "fontesBloqueadas" && nBloqueadas ? def.title + " (" + nBloqueadas + ")" : def.key === "minhasListas" && nListas ? def.title + " (" + nListas + ")" : def.title;
           var row = document.createElement("div");
           row.className = "settings-row";
-          row.innerHTML = '<div><div class="s-title">' + titulo + '</div><div class="s-desc">' + def.desc + '</div></div><div class="s-val">' + settingValueLabel(def, cfg) + "</div>";
+          if (ajNx2()) {
+            row.className = "settings-row aj-row";
+            row.innerHTML = ajIcone(def.key) + '<div class="aj-tx"><div class="s-title">' + titulo + '</div><div class="s-desc">' + def.desc + '</div></div><div class="s-val aj-val">' + ajControle(def, cfg) + "</div>";
+          } else row.innerHTML = '<div><div class="s-title">' + titulo + '</div><div class="s-desc">' + def.desc + '</div></div><div class="s-val">' + settingValueLabel(def, cfg) + "</div>";
           row.addEventListener("click", function () {
             settingsIndex = i;
             settingsZona = "lista";
@@ -11640,7 +12791,10 @@ document.addEventListener("DOMContentLoaded", function () {
         var on = blocoLigado(def.key);
         var row = document.createElement("div");
         row.className = "settings-row";
-        row.innerHTML = '<div class="s-title">' + def.title + "</div>" + '<div class="home-edit-val"><span class="s-val">' + (on ? "Ligado" : "Desligado") + "</span>" + '<div class="home-edit-switch' + (on ? " on" : "") + '" aria-hidden="true"><span></span></div></div>';
+        if (ajNx2()) {
+          row.className += " aj-row";
+          row.innerHTML = ajIcone("inicio") + '<div class="aj-tx"><div class="s-title">' + def.title + '</div></div><div class="s-val aj-val"><span>' + (on ? "Ligado" : "Desligado") + '</span><i class="aj-sw' + (on ? " on" : "") + '"><b></b></i></div>';
+        } else row.innerHTML = '<div class="s-title">' + def.title + "</div>" + '<div class="home-edit-val"><span class="s-val">' + (on ? "Ligado" : "Desligado") + "</span>" + '<div class="home-edit-switch' + (on ? " on" : "") + '" aria-hidden="true"><span></span></div></div>';
         row.addEventListener("click", function () {
           homeEditIndex = i;
           alternarBlocoHome();
@@ -11700,6 +12854,10 @@ document.addEventListener("DOMContentLoaded", function () {
           openListas();
           return;
         }
+        if (def.key === "editarInicio") {
+          openHomeEdit();
+          return;
+        }
         if (def.key === "listasOficiais") {
           openOficialListas();
           return;
@@ -11738,15 +12896,25 @@ document.addEventListener("DOMContentLoaded", function () {
         var n = opts[(i + 1) % opts.length][0];
         SaimoAjustes.gravar((_SaimoAjustes$gravar2 = {}, _SaimoAjustes$gravar2[def.key] = n, _SaimoAjustes$gravar2));
         if (def.key === "vistaAoVivo") aplicarVistaAoVivo();
+        if (def.key === "desempenho" && window.SaimoPerf) SaimoPerf.aplicar();
       }
       renderSettings();
+    }
+    function pinPintar() {
+      if (!ajNx2()) {
+        pinDots.textContent = "••••".slice(pinBuffer.length) + pinBuffer.replace(/./g, "●");
+        return;
+      }
+      var h = "";
+      for (var q = 0; q < 4; q++) h += '<i class="' + (q < pinBuffer.length ? "on" : "") + '"></i>';
+      pinDots.innerHTML = h;
     }
     function openPin(mode, after) {
       pinMode = mode;
       pinAfter = after;
       pinBuffer = "";
       pinPrompt.textContent = mode === "new" ? "Novo PIN de 4 dígitos" : "Digite o PIN";
-      pinDots.textContent = "••••";
+      pinPintar();
       pinPad.innerHTML = "";
       "1234567890".split("").forEach(function (d) {
         var el = document.createElement("div");
@@ -11761,7 +12929,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     function pinDigit(d) {
       pinBuffer += d;
-      pinDots.textContent = "••••".slice(pinBuffer.length) + pinBuffer.replace(/./g, "●");
+      pinPintar();
       if (pinBuffer.length < 4) return;
       if (pinMode === "new") {
         SaimoAjustes.setPin(pinBuffer);
@@ -11780,7 +12948,7 @@ document.addEventListener("DOMContentLoaded", function () {
       } else {
         pinBuffer = "";
         pinPrompt.textContent = "PIN incorreto. Tente de novo.";
-        pinDots.textContent = "••••";
+        pinPintar();
       }
     }
     function openEvents() {
@@ -11915,6 +13083,17 @@ document.addEventListener("DOMContentLoaded", function () {
         if (radioAtual && radioAtual.logo) {
           if (radioMiniLogo.getAttribute("src") !== radioAtual.logo) radioMiniLogo.src = radioAtual.logo;
           radioMiniLogo.classList.remove("hidden");
+        } else if (radioAtual && ajNx2()) {
+          var nmR = String(radioAtual.name || "");
+          var hue = 0;
+          for (var qh = 0; qh < nmR.length; qh++) hue = (hue * 31 + nmR.charCodeAt(qh)) % 360;
+          var mf = nmR.match(/(\d{2,3}(?:[.,]\d)?)\s*(?:fm|am)/i) || nmR.match(/^(\d{2,3}(?:[.,]\d)?)(?!\d)/);
+          var tx = mf ? mf[1].replace(",", ".") : nmR.replace(/^(r[aá]dio|web\s*r[aá]dio|fm|a|o)\s+/i, "").split(/\s+/).slice(0, 2).map(function (w) {
+            return w.charAt(0).toUpperCase();
+          }).join("") || "♪";
+          var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(' + hue + ',42%,32%)"/><stop offset="1" stop-color="hsl(' + (hue + 40) % 360 + ',46%,15%)"/></linearGradient></defs><rect width="64" height="64" fill="url(#g)"/><text x="32" y="40" font-family="Arial,sans-serif" font-weight="800" font-size="' + (tx.length > 3 ? 20 : 26) + '" fill="#fff" text-anchor="middle">' + tx.replace(/&/g, "") + "</text></svg>";
+          radioMiniLogo.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+          radioMiniLogo.classList.remove("hidden");
         } else {
           radioMiniLogo.classList.add("hidden");
         }
@@ -11924,6 +13103,14 @@ document.addEventListener("DOMContentLoaded", function () {
       var emPausa = parado || pausada === true || pausada !== false && (!radioAudio || radioAudio.paused);
       btnRadioToggle.innerHTML = emPausa ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.2v13.6l11.2-6.8z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.5 4.5h3.4v15H6.5zm7.6 0h3.4v15h-3.4z"/></svg>';
       btnRadioToggle.setAttribute("aria-label", emPausa ? "Tocar" : "Pausar");
+      if (radioMiniEstado && radioAtual && ajNx2()) {
+        var tEst = radioMiniEstado.textContent;
+        if (!tEst || tEst === "No ar" || tEst === "Pausada") {
+          radioMiniEstado.textContent = emPausa ? "Pausada" : "No ar";
+          radioMiniEstado.classList.remove("erro");
+          radioMiniEstado.classList.remove("hidden");
+        }
+      }
       if (radioNow) {
         radioNow.textContent = parado ? "Parada" : emPausa ? "Pausada" : "No ar";
         radioNow.classList.toggle("hidden", !parado);
@@ -12207,6 +13394,10 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     function estadoRadio(txt, erro) {
       if (!radioMiniEstado) return;
+      if (!txt && radioAtual && ajNx2()) {
+        txt = radioAudio && radioAudio.paused ? "Pausada" : "No ar";
+        erro = false;
+      }
       if (!txt) {
         radioMiniEstado.classList.add("hidden");
         radioMiniEstado.textContent = "";
@@ -12268,7 +13459,7 @@ document.addEventListener("DOMContentLoaded", function () {
         pintarRadioMini(true);
       }
     }
-    function alternarTimerRadio() {
+    function alternarTimerRadio(silencioso) {
       var passos = [0, 15, 30, 60];
       radioTimerMin = passos[(passos.indexOf(radioTimerMin) + 1) % passos.length];
       clearTimeout(radioTimerId);
@@ -12280,7 +13471,7 @@ document.addEventListener("DOMContentLoaded", function () {
           pararRadio();
         }, radioTimerMin * 60000);
       }
-      mostrarAvisoLembrete("RÁDIO", radioTimerMin ? "Desliga em " + radioTimerMin + " min" : "Timer desligado", "", "", 2500);
+      if (silencioso !== true) mostrarAvisoLembrete("RÁDIO", radioTimerMin ? "Desliga em " + radioTimerMin + " min" : "Timer desligado", "", "", 2500);
     }
     function pararRadio() {
       var estava = radioMiniAtivo;
@@ -12416,6 +13607,10 @@ document.addEventListener("DOMContentLoaded", function () {
         guideHeroTitle.textContent = ch.name;
         if (guideHeroMeta) guideHeroMeta.textContent = ch.category || "Ao vivo";
         if (guideHeroOverview) guideHeroOverview.textContent = "Sem programação neste canal.";
+        var t0 = document.getElementById("guide-hero-tag"), p0 = document.getElementById("guide-hero-prog"), h0 = document.getElementById("guide-hero-hints");
+        if (t0) t0.textContent = "Ao vivo";
+        if (p0) { p0.innerHTML = ""; p0.style.display = "none"; }
+        if (h0) h0.innerHTML = "<span><b>OK</b>Assistir</span><span><b>▲ ▼</b>Canais</span>";
         var _posterEl = document.getElementById("guide-hero-poster");
         if (_posterEl) _posterEl.style.display = "none";
         return;
@@ -12423,11 +13618,34 @@ document.addEventListener("DOMContentLoaded", function () {
       var agora = Date.now();
       var aoVivo = p.start <= agora && agora < p.stop;
       guideHeroTitle.textContent = p.title;
+      var tagEl = document.getElementById("guide-hero-tag");
+      var progEl = document.getElementById("guide-hero-prog");
+      var hintsEl = document.getElementById("guide-hero-hints");
+      var futuro = !aoVivo && p.start > agora;
+      if (tagEl) tagEl.textContent = aoVivo ? "Ao vivo agora" : futuro ? "Começa às " + horaGuia(p.start) : "Já exibido";
+      if (progEl) {
+        if (aoVivo && p.stop > p.start) {
+          var pr = Math.min(1, Math.max(0, (agora - p.start) / (p.stop - p.start)));
+          progEl.innerHTML = "<span>" + horaGuia(p.start) + '</span><div class="n2-hbar"><i style="width:' + Math.round(pr * 100) + '%"></i></div><span>' + horaGuia(p.stop) + "</span><em>" + restamTxt(p.stop) + "</em>";
+          progEl.style.display = "";
+        } else {
+          progEl.innerHTML = "";
+          progEl.style.display = "none";
+        }
+      }
+      if (hintsEl) {
+        var temLembrete = futuro && mapaLembretes()[chaveLembrete(ch.name, p.start)];
+        hintsEl.innerHTML = "<span><b>OK</b>" + (aoVivo ? "Assistir" : "Abrir canal") + "</span>" + (futuro ? "<span><b>Verde</b>" + (temLembrete ? "Remover lembrete" : "Lembrar") + "</span>" : "") + "<span><b>◄ ►</b>Horários</span><span><b>▲ ▼</b>Canais</span>";
+      }
       if (guideHeroMeta) {
         var dicaLembrete = aoVivo || p.start <= agora ? "" : mapaLembretes()[chaveLembrete(ch.name, p.start)] ? "Lembrete ativo (verde remove)" : "Verde: lembrete";
-        guideHeroMeta.textContent = [ch.name, aoVivo ? restamTxt(p.stop) : horaGuia(p.start), ch.category, dicaLembrete].filter(Boolean).join("   ·   ");
+        guideHeroMeta.textContent = [ch.name, aoVivo ? restamTxt(p.stop) : horaGuia(p.start), ch.category].filter(Boolean).join("   ·   ");
       }
       if (guideHeroOverview) guideHeroOverview.textContent = p.desc || "Sinopse indisponível.";
+      if (window.SaimoEpg && SaimoEpg.completar && p.title) SaimoEpg.completar(p).then(function (q) {
+        var at = programaFocado();
+        if (at && at.p === p && q && q.desc && guideHeroOverview) guideHeroOverview.textContent = q.desc;
+      });
       var posterEl = document.getElementById("guide-hero-poster");
       if (posterEl) {
         posterEl.removeAttribute("src");
@@ -13089,7 +14307,7 @@ document.addEventListener("DOMContentLoaded", function () {
           playInfoItem(false, infoSourceIndex);
           return;
         }
-        if (btnsInfo[infoBtnIndex]) btnsInfo[infoBtnIndex].click();
+        if (infoZone === "buttons" && btnsInfo[infoBtnIndex]) btnsInfo[infoBtnIndex].click();
         return;
       }
       if (currentScreen === "series" && seriesView === "ficha") {
@@ -13675,6 +14893,40 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     function handleNav(e) {
       var code = e.keyCode || e.which;
+      if (currentScreen === "search" && code === 405) {
+        e.preventDefault();
+        alternarKbBusca();
+        return;
+      }
+      if (currentScreen === "search" && searchZone === "toggle") {
+        e.preventDefault();
+        if (code === 13) alternarKbBusca();
+        else if (code === 40) {
+          searchZone = "campo";
+          updateSearchFocus();
+        }
+        return;
+      }
+      if (currentScreen === "search" && searchZone === "campo") {
+        /* Campo de texto em foco: so as setas cima/baixo saem dele; o resto (letras, setas laterais, OK) fica com o campo/IME. */
+        if (code === 40) {
+          e.preventDefault();
+          if (kbOculto) {
+            if (searchNativeEl) searchNativeEl.blur();
+            if (temNavBusca()) {
+              searchZone = "results";
+              searchGroup = 0;
+              searchCol = 0;
+            } else searchZone = "toggle";
+            updateSearchFocus();
+          } else sairDoCampoBusca();
+        } else if (code === 38) {
+          e.preventDefault();
+          searchZone = "toggle";
+          updateSearchFocus();
+        }
+        return;
+      }
       if (window.SaimoNovelinhas && SaimoNovelinhas.ativo()) {
         e.preventDefault();
         SaimoNovelinhas.tecla(code);
@@ -14065,7 +15317,7 @@ document.addEventListener("DOMContentLoaded", function () {
             updateSearchFocus();
           } else if (code === 39) {
             e.preventDefault();
-            kbIndex = tecladoDireita(kbIndex, _total, _cols, !!searchGroups.length, function () {
+            kbIndex = tecladoDireita(kbIndex, _total, _cols, temNavBusca(), function () {
               searchZone = "results";
               searchGroup = 0;
               searchCol = 0;
@@ -14074,11 +15326,12 @@ document.addEventListener("DOMContentLoaded", function () {
           } else if (code === 38) {
             e.preventDefault();
             if (kbIndex >= _cols) kbIndex -= _cols;
+            else if (searchNativeEl) searchZone = "campo";
             updateSearchFocus();
           } else if (code === 40) {
             e.preventDefault();
             if (kbIndex + _cols < _total) kbIndex += _cols;
-            else if (searchGroups.length) {
+            else if (temNavBusca()) {
               searchZone = "results";
               searchGroup = 0;
               searchCol = 0;
@@ -14105,7 +15358,7 @@ document.addEventListener("DOMContentLoaded", function () {
             if (searchGroup > 0) {
               searchGroup--;
               searchCol = Math.min(searchCol, searchGroups[searchGroup].items.length - 1);
-            } else searchZone = "kb";
+            } else searchZone = kbOculto ? "campo" : "kb";
             updateSearchFocus();
           } else if (code === 40) {
             e.preventDefault();
@@ -14192,7 +15445,7 @@ document.addEventListener("DOMContentLoaded", function () {
           e.preventDefault();
           if (tabelaZona === "rows" && tabelaIndex > 0) {
             tabelaIndex--;
-            setFocus(itensTabela()[tabelaIndex]);
+            focoTabela();
           } else {
             tabelaZona = "chips";
             focoTabela();
@@ -14206,7 +15459,7 @@ document.addEventListener("DOMContentLoaded", function () {
             setFocus(itensT[0]);
           } else if (tabelaIndex < itensT.length - 1) {
             tabelaIndex++;
-            setFocus(itensT[tabelaIndex]);
+            focoTabela();
           }
         }
         return;
@@ -14689,6 +15942,11 @@ document.addEventListener("DOMContentLoaded", function () {
             block: "nearest"
           });
         };
+        var subirParaBotoesInfo = function subirParaBotoesInfo() {
+          if (card) card.scrollTop = 0;
+          infoZone = "buttons";
+          focusInfoButton();
+        };
         var descerDosBotoes = function descerDosBotoes() {
           if (precisaRolarInfo()) {
             entrarRolagemInfo(1);
@@ -14730,10 +15988,7 @@ document.addEventListener("DOMContentLoaded", function () {
             if (fonteN) {
               infoZone = "sources";
               focarFonte();
-            } else if (cardPodeSubir(card)) entrarRolagemInfo(-1);else {
-              infoZone = "buttons";
-              focusInfoButton();
-            }
+            } else subirParaBotoesInfo();
           }
           return;
         }
@@ -14748,10 +16003,7 @@ document.addEventListener("DOMContentLoaded", function () {
             focarFonte();
           } else if (code === 38) {
             e.preventDefault();
-            if (cardPodeSubir(card)) entrarRolagemInfo(-1);else {
-              infoZone = "buttons";
-              focusInfoButton();
-            }
+            subirParaBotoesInfo();
           } else if (code === 40 && castN) {
             e.preventDefault();
             infoZone = "cast";
@@ -14844,10 +16096,9 @@ document.addEventListener("DOMContentLoaded", function () {
             }
           };
           var subirParaTextoOuPlay = function subirParaTextoOuPlay() {
-            if (cardPodeSubir(_card4)) entrarRolagemSerie(-1);else {
-              seriesZone = "play";
-              focusSeriesFichaButton();
-            }
+            if (_card4) _card4.scrollTop = 0;
+            seriesZone = "play";
+            focusSeriesFichaButton();
           };
           var _btns2 = visibleSeriesFichaButtons();
           var _castN = seriesEls.cast ? seriesEls.cast.children.length : 0;
@@ -15073,10 +16324,21 @@ document.addEventListener("DOMContentLoaded", function () {
             e.preventDefault();
             seriesEpIndex++;
             updateSeriesFocus();
+          } else if (code === 40 && ajNx2()) {
+            e.preventDefault();
+            if (seriesEpIndex + 4 < seriesEpisodesView.length) {
+              seriesEpIndex += 4;
+              updateSeriesFocus();
+            }
           } else if (code === 38) {
             e.preventDefault();
-            seriesZone = "versions";
-            updateSeriesFocus();
+            if (ajNx2() && seriesEpIndex >= 4) {
+              seriesEpIndex -= 4;
+              updateSeriesFocus();
+            } else {
+              seriesZone = seriesVersions.length ? "versions" : "seasons";
+              updateSeriesFocus();
+            }
           }
         }
         return;
@@ -16919,18 +18181,35 @@ document.addEventListener("DOMContentLoaded", function () {
      quandoTerminar dispara na hora). */
   /* Sem modo básico: todas as TVs rodam no mesmo modo (capas w342 e limites
      das modernas). O aviso de "TV antiga" saiu junto. */
+  /* Enquanto o vídeo toca só espera-se: aproveita para buscar os dados da home
+     (sem tocar no DOM nem no <video>). Destaques só com o catálogo oficial ligado,
+     para não gravar um cache vazio antes do Xtream configurar. */
+  if (window.SaimoAbertura && !window._nxAberturaFim) {
+    try {
+      if (window.SaimoFicha && SaimoFicha.lancamentosFilmes) SaimoFicha.lancamentosFilmes().catch(function () {});
+      if (window.SaimoAPI && SaimoAPI.loadVodDestaques && window.SaimoOficial && SaimoOficial.catalogoSaimoLigado() && !(window.SaimoXtream && SaimoXtream.ligado && SaimoXtream.ligado())) {
+        SaimoAPI.loadVodDestaques().catch(function () {});
+      }
+    } catch (ePre) {}
+  }
   if (window.SaimoAbertura) SaimoAbertura.quandoTerminar(iniciarApp);else iniciarApp();
 });
 
 /* Ajusta a escala do app quando a janela for mais estreita que o design de TV (1920).
    Na TV a escala fica em 1 e nada muda; no navegador, janelas menores veem o app inteiro. */
 function ajustarEscalaApp() {
-  var escala = Math.min(1, window.innerWidth / 1920);
+  /* Cabe em qualquer proporção: usa a menor razão entre largura e altura e centraliza. */
+  var escala = Math.min(1, window.innerWidth / 1920, window.innerHeight / 1080);
   if (escala < 1) {
     document.body.style.transformOrigin = "top left";
     document.body.style.transform = "scale(" + escala + ")";
+    document.body.style.left = Math.max(0, (window.innerWidth - 1920 * escala) / 2) + "px";
+    document.body.style.top = Math.max(0, (window.innerHeight - 1080 * escala) / 2) + "px";
   } else {
     document.body.style.transform = "";
+    /* Tela maior que 1920x1080 (ultrawide, janela do navegador): centraliza o canvas. */
+    document.body.style.left = window.innerWidth > 1920 ? (window.innerWidth - 1920) / 2 + "px" : "";
+    document.body.style.top = window.innerHeight > 1080 ? (window.innerHeight - 1080) / 2 + "px" : "";
   }
 }
 window.addEventListener("resize", ajustarEscalaApp);

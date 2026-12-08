@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0, user-scalable=no">
   <title>NX Connect</title>
   <link rel="icon" type="image/png" href="icon.png">
-  <link rel="stylesheet" href="css/style.css?v=xt169">
+  <link rel="stylesheet" href="css/style.css?v=xt172">
+  <link rel="stylesheet" href="css/nx2.css?v=87">
 </head>
 <body>
 
@@ -76,9 +77,9 @@
                 <path d="M13 7 L18 12 l-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </button>
-            <button type="button" id="radio-lista" class="radio-mini-btn" aria-label="Escolher rádio">≡</button>
+            <button type="button" id="radio-lista" class="radio-mini-btn" aria-label="Escolher rádio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
             <button type="button" id="radio-timer" class="radio-mini-btn" aria-label="Timer para dormir">⏲</button>
-            <button type="button" id="radio-stop" class="radio-mini-btn" aria-label="Parar">■</button>
+            <button type="button" id="radio-stop" class="radio-mini-btn" aria-label="Parar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg></button>
           </div>
           <div id="home-clock" class="clock">--:--</div>
           <div id="aviso-catalogo" class="aviso-catalogo hidden">Preparando catálogo…</div>
@@ -164,8 +165,10 @@
     <div class="tv-search tv-search-stack">
       <div class="tv-search-top">
         <div class="tv-search-hint">OK tecla · ▼ resultados · VOLTAR fecha</div>
+        <button id="search-kb-toggle" class="search-btn kb-toggle" type="button">● Ocultar teclado  (botão amarelo)</button>
         <div id="search-keyboard" class="tv-keyboard kb-qwerty"></div>
         <div id="search-query" class="tv-search-query">_</div>
+        <input id="search-native" class="tv-search-query search-native" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Digite ou use o teclado do celular" enterkeyhint="search">
         <div id="search-results-count" class="search-results-info">Digite para buscar...</div>
         <div id="search-results-grid" class="search-rows"></div>
       </div>
@@ -201,6 +204,7 @@
       <h1>Tabelas</h1>
       <div id="tabela-chips" class="tabela-chips"></div>
       <div id="tabela-list" class="tabela-list"></div>
+      <aside id="tabela-painel" class="tabela-painel"></aside>
     </div>
   </div>
 
@@ -236,10 +240,13 @@
         <p class="parear-kicker">NX Connect</p>
         <h1>Ligar com o celular</h1>
         <p class="parear-hint">Aponte a câmera para o QR. O código vale 6 minutos.</p>
+        <ol class="parear-passos n2p-only"><li><b>1</b>Abra a câmera do celular</li><li><b>2</b>Aponte para o QR ao lado</li><li><b>3</b>Envie sua lista ou seu Xtream</li></ol>
+        <div class="parear-lbl n2p-only">Ou digite o código no site</div>
         <div id="parear-code" class="parear-code">------</div>
         <p id="parear-status" class="parear-status">Aguardando o celular…</p>
         <p id="parear-url" class="parear-url"></p>
         <p class="parear-hint parear-hint-cmd">VOLTAR cancela · OK gera outro código</p>
+        <div class="parear-keys n2p-only"><span><b>OK</b>Novo código</span><span><b>VOLTAR</b>Cancelar</span></div>
       </div>
     </div>
   </div>
@@ -261,6 +268,7 @@
 
   <div id="pin-screen" class="info-panel-overlay tv-ajustes">
     <div class="pin-box">
+      <div class="pin-ic n2p-only"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
       <h2>PIN parental</h2>
       <p id="pin-prompt">Digite o PIN de 4 dígitos</p>
       <div id="pin-dots" class="pin-dots">••••</div>
@@ -335,9 +343,12 @@
     <div class="guide-hero" id="guide-hero">
       <img id="guide-hero-poster" class="guide-hero-poster" alt="" style="display:none;">
       <div class="guide-hero-text">
+        <div id="guide-hero-tag" class="guide-hero-tag"></div>
         <h1 id="guide-hero-title" class="guide-hero-title">Ao vivo</h1>
         <div id="guide-hero-meta" class="guide-hero-meta"></div>
+        <div id="guide-hero-prog" class="guide-hero-prog"></div>
         <p id="guide-hero-overview" class="guide-hero-overview"></p>
+        <div id="guide-hero-hints" class="guide-hero-hints"></div>
       </div>
     </div>
     <div id="guide-list" class="guide-list"></div>
@@ -481,6 +492,7 @@
         <div id="series-versions" class="pill-row"></div>
       </div>
       <div id="series-episodes" class="series-episodes"></div>
+      <div id="series-ep-detalhe" class="ep-detalhe"></div>
     </div>
   </div>
 
@@ -562,6 +574,8 @@
           <div class="vod-title-box">
             <div id="vod-title" class="vod-title">Título do Filme</div>
             <div id="vod-subtitle" class="vod-subtitle">S01 · E01 · Nome do Episódio</div>
+            <div id="vod-chips" class="vod-chips"></div>
+            <p id="vod-sinopse" class="vod-sinopse"></p>
           </div>
         </div>
         <div class="vod-top-badges">
@@ -714,9 +728,11 @@
               <svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path fill="currentColor" d="M10 12l16 12-16 12V12zm18 0h6v24h-6V12z"/></svg>
               <span>Próx.</span>
             </button>
-            <button id="vod-btn-gear" class="vod-tb vod-tb-gear" type="button" aria-label="Ajustes">
-              <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M19.4 4h9.2l1.2 6.6a14 14 0 0 1 4.4 2.6l6.2-2.4 4.6 8-5 4.2a14 14 0 0 1 0 5.2l5 4.2-4.6 8-6.2-2.4a14 14 0 0 1-4.4 2.6L28.6 44h-9.2l-1.2-6.6a14 14 0 0 1-4.4-2.6l-6.2 2.4-4.6-8 5-4.2a14 14 0 0 1 0-5.2l-5-4.2 4.6-8 6.2 2.4a14 14 0 0 1 4.4-2.6zm4.6 12a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/></svg>
-            </button>
+            <div class="vod-side">
+              <button id="vod-btn-subs" class="vod-tb vod-tb-pill" type="button" aria-label="Legendas"><span>Legendas</span></button>
+              <button id="vod-btn-fonte" class="vod-tb vod-tb-pill hidden" type="button" aria-label="Áudio e fonte"><span>Áudio / Fonte</span></button>
+              <button id="vod-btn-gear" class="vod-tb vod-tb-gear vod-tb-pill" type="button" aria-label="Ajustes"><span>Ajustes</span></button>
+            </div>
           </div>
           <div id="vod-source-indicator" class="vod-source-indicator">Fonte 1 de 1</div>
           <span id="vod-hint-skip" class="hidden"></span>
@@ -734,6 +750,7 @@
 
     <div id="xtream-progress" class="xtream-progress hidden">
       <div class="xtream-progress-card">
+        <div class="xtream-progress-kick n2p-only">Xtream</div>
         <div id="xtream-progress-title" class="xtream-progress-title">Baixando seu Xtream</div>
         <div id="xtream-progress-msg" class="xtream-progress-msg">Entrando no painel…</div>
         <div class="xtream-progress-bar-bg">
@@ -762,20 +779,21 @@
 
   <script src="js/versao.js"></script>
   <script src="js/polyfills.js?v=xt115"></script>
+  <script src="js/medicao.js?v=1"></script>
+  <script src="js/ajustes.js?v=xt135"></script>
+  <script src="js/abertura.js?v=xt133"></script>
   <script src="js/listas.js?v=xt139"></script>
   <script src="js/hls.min.js"></script>
   <script src="js/vod_bases.js?v=xt126"></script>
   <script src="js/channels_data.js"></script>
-  <script src="js/ajustes.js?v=xt135"></script>
   <script src="js/adultos.js?v=xt1"></script>
-  <script src="js/abertura.js?v=xt131"></script>
   <script src="js/fonte-preferida.js?v=xt56"></script>
   <script src="js/listas-oficiais.js"></script>
   <script src="js/contexto.js"></script>
   <script src="js/fontes.js?v=xt61"></script>
   <script src="js/api.js?v=xt131"></script>
   <script src="js/extra.js?v=xt138"></script>
-  <script src="js/epg.js?v=xt129"></script>
+  <script src="js/epg.js?v=xt133"></script>
   <script src="js/ficha.js?v=xt158"></script>
   <script src="js/generos-ondemand.js?v=xt56"></script>
   <script src="js/canais-aovivo.js?v=xt61"></script>
@@ -790,12 +808,14 @@
   <script src="js/xtream.js?v=xt140"></script>
   <script src="js/multiview.js?v=xt48"></script>
   <script src="js/catchup.js"></script>
-  <script src="js/player-vod.js?v=xt50"></script>
+  <script src="js/player-vod.js?v=xt54"></script>
   <script src="js/player.js?v=xt161"></script>
   <script src="js/jogos-espn.js?v=xt136"></script>
   <script src="js/novelinhas.js?v=xt1"></script>
   <script src="js/radio.js?v=1"></script>
   <script src="js/ponte.js?v=1"></script>
-  <script src="js/app.js?v=xt222"></script>
+  <script src="js/perf.js?v=2"></script>
+  <script src="js/nx2.js?v=50"></script>
+  <script src="js/app.js?v=xt280"></script>
 </body>
 </html>
