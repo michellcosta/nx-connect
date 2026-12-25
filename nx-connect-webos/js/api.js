@@ -29,6 +29,8 @@ var SaimoAPI = {
   urlFresca: function urlFresca(url) {
     var u = String(url || "");
     if (u.indexOf("http://") !== 0 && u.indexOf("https://") !== 0) return u;
+    /* Este servidor responde 404 ("endereço desligado") a qualquer pedido com ?v=; o cache dele e de so 60 s. */
+    if (/^https?:\/\/filmes-saimo\.pages\.dev\//i.test(u)) return u;
     if (!this._seloCatalogo) this._seloCatalogo = String(Date.now());
     if (/[?&]v=/.test(u)) return u;
     return u + (u.indexOf("?") >= 0 ? "&" : "?") + "v=" + this._seloCatalogo;
@@ -954,6 +956,21 @@ var SaimoAPI = {
     this._destaquesCache = this.destaquesVazio();
     return this._destaquesCache;
   },
+  /* Servidor do catálogo recusou ou caiu e não há cópia salva (instalação nova): usa o
+     destaques.txt que vem no IPK. Sem isto a Início abria vazia e parecia travada.
+     Não grava em disco, para a próxima abertura tentar o servidor de novo. */
+  destaquesDoPacote: function destaquesDoPacote() {
+    var self = this;
+    if (window.SaimoOficial && !SaimoOficial.catalogoSaimoLigado()) return Promise.resolve(null);
+    return this.fetchTextUrl(this.vodUrlLocal("destaques.txt")).then(function (texto) {
+      if (!self.textoDestaquesOk(texto)) return null;
+      var pack = self.parseDestaquesTexto(texto);
+      if (!self.destaquesTemFila(pack)) return null;
+      self._destaquesCache = pack;
+      if (window.SaimoDiagnostico) SaimoDiagnostico.logEvento("catalogo", "servidor nao entregou os destaques: usando os do pacote (" + pack.filas.length + " fileiras)");
+      return pack;
+    }).catch(function () { return null; });
+  },
   /**
    * Carrega os destaques do VOD (Filmes, Séries, Lançamentos, Animes, Doramas)
    */
@@ -993,9 +1010,8 @@ var SaimoAPI = {
         if (!self._destaquesCache) self._destaquesCache = self.destaquesVazio();
         return self._destaquesCache;
       }
-      return self.fetchTextUrl(self.vodDestaquesRemote).then(function (remoto) {
-        pack = self.aplicarDestaquesTexto(remoto);
-        if (pack) return pack;
+      return self.destaquesDoPacote().then(function (doPacote) {
+        if (doPacote) return doPacote;
         if (!self._destaquesCache) self._destaquesCache = self.destaquesVazio();
         return self._destaquesCache;
       });
